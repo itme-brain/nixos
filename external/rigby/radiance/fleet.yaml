@@ -1,0 +1,76 @@
+server:
+  host: 127.0.0.1
+  port: 9332
+  api-key-env: RADIANCE_API_KEY
+
+cards: all
+memory:
+  gpu-headroom-mib: 192
+
+scheduler:
+  warm-up: false
+  load-timeout: 300s
+
+groups:
+  chat:
+    exclusive: [Inkling-2-Mini, DeepSeek-V4.1-Flash, Qwen3.8-Flash-Next]
+
+models:
+  Inkling-2-Mini:
+    model: /home/llama/models/radiance/inkling-2-mini-iq4r-v4.rad
+    aliases: [default]
+    tp: 2
+    cards: [0, 1]
+    max-model-len: 200000
+    max-num-seqs: 4
+    max-num-batched-tokens: 2048
+    kv-cache-dtype: i8
+    num-speculative-tokens: 7
+    draft-window: adaptive
+    reasoning-effort: high
+
+  DeepSeek-V4.1-Flash:
+    model: /home/llama/models/radiance/deepseek-v4.1-flash-1017-uncensored.rad
+    tp: 4
+    p2p: on
+    tp-wire: exact
+    max-num-seqs: 4
+    max-model-len: 262144
+    placement: expert_tiered
+    host-pool-mib: 16384
+    kv-cache-dtype: fp8
+    ngram-placement: disk
+    prefix-resume: nearest
+    num-speculative-tokens: 0
+    spec-ngram: 0
+    spec-ngram-max: 8
+    draft-window: adaptive
+    max-num-batched-tokens: 2048
+    expert-profile: /home/llama/servers/radiance/src/data/deepseek41-expert-profile.json
+    reasoning-effort: high
+
+  Qwen3.8-Flash-Next:
+    model: /home/llama/models/radiance/qwen3.8-flash-next-uncensored-iqr-v4.rad
+    override-chat-template: /home/llama/config/chat-templates/qwen3.8-flash-next.jinja
+    temp: 1.0
+    top-p: 0.95
+    top-k: 20
+    min-p: 0.0
+    presence-penalty: 0.0
+    repetition-penalty: 1.0
+    tp: 4
+    p2p: on
+    tp-wire: wht6
+    max-num-seqs: 8
+    max-model-len: 200000
+    placement: expert_tiered
+    host-pool-mib: 49152
+    embedding-placement: ram
+    vision-tower-placement: vram
+    ngram-placement: ram
+    kv-cache-dtype: i8
+    prefix-cache-mib: 4096
+    num-speculative-tokens: 3
+    max-num-batched-tokens: 2048
+    reasoning-effort: xhigh
+    chat-template-kwargs: {"tool_call_format": "xml", "preserve_thinking": true}

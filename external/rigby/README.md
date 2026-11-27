@@ -93,6 +93,9 @@ The Qwen model is downloadable from its pinned Hugging Face revision, with the
 SHA-256 from the download metadata recorded in the variables file. Restoring
 `/home/llama/models/radiance` from backup avoids another download. Search caches
 and the CPU sidecar's model volume can be recreated automatically.
+Restore the shared Qwen chat template to
+`/home/llama/config/chat-templates/qwen3.8-flash-next.jinja` before starting
+Radiance.
 
 ## Deployment files
 
