@@ -152,6 +152,18 @@
     - {key: GRUB_TIMEOUT, value: '10'}
   register: rigby_grub
 
+- name: Enable local kernel crash dumps
+  ansible.builtin.lineinfile:
+    path: /etc/default/kdump-tools
+    regexp: '^USE_KDUMP='
+    line: USE_KDUMP=1
+
+- name: Check whether the running kernel reserved crash memory
+  ansible.builtin.command: cat /sys/kernel/kexec_crash_size
+  changed_when: false
+  check_mode: false
+  register: rigby_crash_memory
+
 - name: Regenerate initramfs for changed GPU module options
   ansible.builtin.command: update-initramfs -u -k all
   when: rigby_modprobe.changed or rigby_amd.changed
@@ -159,12 +171,44 @@
 
 - name: Regenerate boot menu
   ansible.builtin.command: update-grub
-  when: rigby_grub.changed or rigby_kernel.changed or rigby_amd.changed
+  when: rigby_grub.changed or rigby_kernel.changed or rigby_amd.changed or rigby_crash_memory.stdout | int == 0
   changed_when: true
 
-- name: Reboot onto the recovered kernel and GPU driver before starting inference
+- name: Reboot for changed kernel and GPU settings or to reserve crash memory
   ansible.builtin.reboot:
     reboot_timeout: 900
   when:
     - rigby_reboot_after_kernel_install | bool
-    - rigby_kernel.changed or rigby_amd.changed or rigby_modprobe.changed or rigby_grub.changed
+    - rigby_kernel.changed or rigby_amd.changed or rigby_modprobe.changed or rigby_grub.changed or rigby_crash_memory.stdout | int == 0
+  register: rigby_kernel_reboot
+
+- name: Enable crash dump capture at boot
+  ansible.builtin.systemd_service:
+    name: kdump-tools.service
+    enabled: true
+
+- name: Arm and verify kdump when crash memory is available
+  when:
+    - not ansible_check_mode
+    - rigby_crash_memory.stdout | int > 0 or rigby_kernel_reboot.changed
+  block:
+    - name: Check if the crash kernel is loaded
+      ansible.builtin.command: cat /sys/kernel/kexec_crash_loaded
+      changed_when: false
+      register: rigby_crash_kernel
+
+    - name: Start kdump-tools and reload an unarmed crash kernel
+      ansible.builtin.systemd_service:
+        name: kdump-tools.service
+        state: "{{ 'restarted' if rigby_crash_kernel.stdout != '1' else 'started' }}"
+
+    - name: Verify that the crash kernel is armed
+      ansible.builtin.command: cat /sys/kernel/kexec_crash_loaded
+      changed_when: false
+      register: rigby_crash_kernel_ready
+      failed_when: rigby_crash_kernel_ready.rc != 0 or rigby_crash_kernel_ready.stdout != '1'
+
+- name: Report when kdump needs the next boot
+  ansible.builtin.debug:
+    msg: Crash memory is not reserved. Reboot to arm kdump.
+  when: rigby_crash_memory.stdout | int == 0 and not rigby_kernel_reboot.changed

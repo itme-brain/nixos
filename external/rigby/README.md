@@ -9,6 +9,7 @@ Rigby on 2026-11-27.
 
 - Ubuntu generic kernel and headers from the current 26.04 repositories.
   Rigby was running `7.0.0-44-generic` at the time of comparison.
+- Kernel crash dumps via Ubuntu's `kdump-tools`, stored locally in `/var/crash`.
 - AMD 31.60 DKMS driver, 26.14 graphics libraries, and ROCm 10.1 for gfx1201.
 - GPU overdrive enabled, runtime suspend disabled, and all R9700s capped at
   210 W with a −75 mV voltage offset.
@@ -79,6 +80,19 @@ Inkling uses the first two cards. Other deployment overrides
 can be passed through `ansible-playbook -e @recovery-overrides.yml` from this
 directory. The default reboot behavior is controlled by
 `rigby_reboot_after_kernel_install`.
+
+## GPU hang diagnostics
+
+Recovery uses Ubuntu's GRUB crash-memory reservation and verifies that the
+capture kernel is loaded. If recovery skips a reboot and the running kernel has
+no crash memory reserved, kdump arms on the next boot. Check it with
+`sudo kdump-config status`. Ubuntu's kdump loader enables panic on a kernel
+oops. Automatic panics on hung tasks and CPU lockups stay at Ubuntu defaults.
+
+If the GPUs hang and SSH or a root console still responds, a deliberate
+`sudo sh -c 'echo c > /proc/sysrq-trigger'` can capture the stuck kernel before
+power cycling. This immediately crashes and reboots the host. After it returns,
+check `/var/crash` for the dump and its kernel log.
 
 ## Persistent data
 

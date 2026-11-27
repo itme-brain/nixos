@@ -25,6 +25,7 @@ rigby_packages:
   - openssh-server
   - sudo
   - gnupg
+  - kdump-tools
   - pciutils
   - python3
   - python3-venv
