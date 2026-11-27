@@ -1,4 +1,26 @@
 ---
+- name: Create Radiance configuration and artifact directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: llama
+    group: llama
+    mode: "0750"
+  loop:
+    - "{{ radiance_root | dirname }}"
+    - "{{ radiance_fleet_config | dirname }}"
+    - "{{ radiance_weights_dir }}"
+    - /home/llama/config/chat-templates
+
+- name: Check the existing Radiance source revision
+  ansible.builtin.command:
+    argv: [git, -C, '{{ radiance_root }}', rev-parse, HEAD]
+  become_user: llama
+  register: radiance_checkout
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
 - name: Check out the pinned Radiance release
   ansible.builtin.git:
     repo: "{{ radiance_repo }}"
@@ -9,6 +31,7 @@
     force: false
   become_user: llama
   register: radiance_source
+  when: radiance_checkout.stdout != radiance_revision
 
 - name: Check whether Radiance is already built
   ansible.builtin.stat:
@@ -31,10 +54,7 @@
       - -DCMAKE_HIP_ARCHITECTURES=gfx1201
       - -DRAD_GPU_TARGETS=gfx1201
       - -DRAD_WITH_HIP=ON
-      - -DRAD_WITH_FFMPEG=ON
-      - -DCMAKE_EXE_LINKER_FLAGS=-Wl,--build-id=sha1
-      - -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--build-id=sha1
-      - -DCMAKE_MODULE_LINKER_FLAGS=-Wl,--build-id=sha1
+      - -DRAD_WITH_FFMPEG=AUTO
   environment:
     PATH: "{{ radiance_rocm_root }}/bin:/usr/local/bin:/usr/bin:/bin"
     LD_LIBRARY_PATH: "{{ radiance_rocm_root }}/lib"
@@ -49,23 +69,81 @@
   when: radiance_source.changed or not radiance_binary.stat.exists
   changed_when: true
 
-- name: Download the exact Qwen Flash Next artifact when not restored from backup
+- name: Check artifacts that must be restored from backup or assembled
+  ansible.builtin.stat:
+    path: "{{ radiance_weights_dir }}/{{ item.name }}"
+    checksum_algorithm: sha256
+  become_user: llama
+  loop: "{{ radiance_model_artifacts | rejectattr('url', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: radiance_restored_models
+  when: not ansible_check_mode
+
+- name: Require the restored artifacts to match their published checksums
+  ansible.builtin.assert:
+    that:
+      - item.stat.checksum | default('') == item.item.sha256
+    fail_msg: >-
+      Restore the complete {{ item.item.name }} to {{ radiance_weights_dir }}
+      and make it readable by llama. Expected SHA-256 {{ item.item.sha256 }}.
+  loop: "{{ radiance_restored_models.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: not ansible_check_mode
+
+- name: Download missing model artifacts or verify the restored copies
   ansible.builtin.get_url:
-    url: "{{ radiance_model_url }}"
-    dest: "/home/llama/models/radiance/{{ radiance_model_name }}"
-    checksum: "sha256:{{ radiance_model_sha256 }}"
+    url: "{{ item.url }}"
+    dest: "{{ radiance_weights_dir }}/{{ item.name }}"
+    tmp_dest: "{{ radiance_weights_dir }}"
+    checksum: "sha256:{{ item.sha256 }}"
     owner: llama
     group: llama
     mode: "0644"
     timeout: 120
+  loop: "{{ radiance_model_artifacts | selectattr('url', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: not ansible_check_mode
 
-- name: Install Radiance TP3 service
+- name: Install the Radiance fleet and shared Qwen chat template
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../radiance/{{ item.name }}"
+    dest: "{{ item.dest }}"
+    owner: llama
+    group: llama
+    mode: "0640"
+  loop:
+    - {name: fleet.yaml, dest: '{{ radiance_fleet_config }}'}
+    - {name: qwen3.8-flash-next.jinja, dest: /home/llama/config/chat-templates/qwen3.8-flash-next.jinja}
+
+- name: Validate the Radiance fleet configuration before starting the service
+  ansible.builtin.command:
+    argv: ['{{ radiance_root }}/build-release/bin/radiance', --config, '{{ radiance_fleet_config }}', --check]
+    chdir: "{{ radiance_root }}"
+  environment:
+    LD_LIBRARY_PATH: "{{ radiance_rocm_root }}/lib"
+    RADIANCE_HOME: "{{ radiance_root }}/build-release/radiance_home"
+    RADIANCE_API_KEY: configuration-validation-only
+    ROCR_VISIBLE_DEVICES: "{{ radiance_gpu_ids }}"
+  become_user: llama
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Install the Radiance fleet service
   ansible.builtin.template:
     src: "{{ playbook_dir }}/../templates/radiance.service.j2"
     dest: /etc/systemd/system/radiance.service
     owner: root
     group: root
     mode: "0644"
+
+- name: Remove superseded Radiance service overrides
+  ansible.builtin.file:
+    path: "/etc/systemd/system/radiance.service.d/{{ item }}"
+    state: absent
+  loop: [inkling-2-mini.conf, zz-fleet.conf]
 
 - name: Discover existing services before disabling alternate inference servers
   ansible.builtin.service_facts:
@@ -91,3 +169,35 @@
     - web-search-valkey-snapshot.timer
     - llama-gateway.service
     - radiance.service
+
+- name: Check local application and inference health
+  ansible.builtin.uri:
+    url: "{{ item }}"
+    use_proxy: false
+  loop:
+    - http://127.0.0.1:3080/health
+    - http://127.0.0.1:8006/health
+    - http://127.0.0.1:9332/health
+  register: rigby_health
+  until: rigby_health.status == 200
+  retries: 30
+  delay: 2
+  when: not ansible_check_mode
+
+- name: Verify the authenticated gateway advertises the expected fleet
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9331/v1/models
+    headers:
+      Authorization: "Bearer {{ rigby_llama_secrets.LLAMA_API_KEY }}"
+    use_proxy: false
+    follow_redirects: none
+  register: rigby_gateway_models
+  until: >-
+    rigby_gateway_models.status == 200 and
+    (rigby_gateway_models.json.data | rejectattr('id', 'equalto', 'default') |
+     items2dict(key_name='id', value_name='tp')) ==
+    {'Inkling-2-Mini': 2, 'DeepSeek-V4.1-Flash': 4, 'Qwen3.8-Flash-Next': 4}
+  retries: 15
+  delay: 2
+  no_log: true
+  when: not ansible_check_mode

@@ -1,7 +1,6 @@
 [Unit]
 Description=Web Search MCP stack
-After=network-online.target docker.service
-Wants=network-online.target
+After=docker.service
 Requires=docker.service
 
 [Service]
@@ -12,8 +11,8 @@ Group=llama
 WorkingDirectory=/home/llama/web-search-mcp
 ExecStart=/usr/bin/docker compose -f docker-compose.yml -f docker-compose.override.yml -f /home/llama/deployment/crawl4ai/compose.security.yaml --profile lfm up -d --no-build --pull never
 ExecStop=/usr/bin/docker compose -f docker-compose.yml -f docker-compose.override.yml -f /home/llama/deployment/crawl4ai/compose.security.yaml --profile lfm stop
-TimeoutStartSec=300
-TimeoutStopSec=120
+TimeoutStartSec=180
+TimeoutStopSec=90
 
 [Install]
 WantedBy=multi-user.target

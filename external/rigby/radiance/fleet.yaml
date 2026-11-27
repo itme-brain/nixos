@@ -21,8 +21,11 @@ models:
     aliases: [default]
     tp: 2
     cards: [0, 1]
-    max-model-len: 200000
-    max-num-seqs: 4
+    max-model-len: 1048576
+    max-num-seqs: 2
+    flex:
+      kv:
+        min-tokens: 2097152
     max-num-batched-tokens: 2048
     kv-cache-dtype: i8
     num-speculative-tokens: 7
@@ -62,12 +65,12 @@ models:
     p2p: on
     tp-wire: wht6
     max-num-seqs: 8
-    max-model-len: 200000
+    max-model-len: 262144
     placement: expert_tiered
     host-pool-mib: 49152
     embedding-placement: ram
     vision-tower-placement: vram
-    ngram-placement: ram
+    ngram-placement: auto
     kv-cache-dtype: i8
     prefix-cache-mib: 4096
     num-speculative-tokens: 3

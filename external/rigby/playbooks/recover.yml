@@ -51,7 +51,7 @@
     - name: Restore application repositories and configuration
       ansible.builtin.include_tasks: tasks/applications.yml
 
-    - name: Build Radiance and restore the Qwen model
+    - name: Build Radiance and restore the model fleet
       ansible.builtin.include_tasks: tasks/radiance.yml
 
     # The address may change here; do this after recovering all services.

@@ -15,7 +15,6 @@ rigby_data_archive: ""
 rigby_kernel_packages:
   - linux-generic
   - linux-headers-generic
-  - linux-modules-extra-7.0.0-43-generic
 rigby_packages:
   - amd64-microcode
   - ca-certificates
@@ -56,17 +55,24 @@ rigby_docker_packages:
   - containerd.io
   - docker-buildx-plugin
   - docker-compose-plugin
-radiance_version: "1.17.0"
-radiance_revision: 19d4e8fe0e18071b9b6300f15fc4ccf38dc4fa3d
+radiance_revision: 3b13fd32663ef52252a7f0be255523480aa22ffe
 radiance_repo: https://codeberg.org/StillDeadcode/radiance.git
-radiance_root: /home/llama/servers/radiance-v{{ radiance_version }}
-radiance_gpu_ids: GPU-f5d2ac9c8f8d1a57,GPU-3c962837bd073406,GPU-f383b47876cf382f
+radiance_root: /home/llama/servers/radiance/src
+radiance_fleet_config: /home/llama/servers/radiance/configs/fleet.yaml
+radiance_gpu_ids: GPU-f5d2ac9c8f8d1a57,GPU-3c962837bd073406,GPU-f383b47876cf382f,GPU-1cf5f95f6a355bf9
 radiance_rocm_root: /opt/rocm/core-10.1
 radiance_build_jobs: 32
-radiance_model_name: qwen3.8-next-flash-uncensored-fp8-iq4r-moe.rad
-radiance_model_revision: 9a245e2952eb0d54313bb0eb373fb5c559be00d6
-radiance_model_sha256: 19276213c4905100555508cf9d9383ae393424985f06c99b15935eaea5471f60
-radiance_model_url: https://huggingface.co/StillDeadcode/qwen3.8-next-flash-uncensored-fp8-iq4r-moe/resolve/{{ radiance_model_revision }}/{{ radiance_model_name }}
+radiance_weights_dir: /home/llama/models/radiance
+radiance_model_artifacts:
+  - name: inkling-2-mini-iq4r-v4.rad
+    url: https://huggingface.co/StillDeadcode/inkling-2-mini-iq4r-v4/resolve/e1eca628d2c9b855d82e0e402a0f1e2d1c54f49e/inkling-2-mini-iq4r-v4.rad
+    sha256: 1522e6d7e0432cd8308ba0478a969d678648d0245983d05e964caecb4b03dcc9
+  - name: qwen3.8-flash-next-uncensored-iqr-v4.rad
+    url: https://huggingface.co/davetha/qwen3.8-flash-next-uncensored-iqr-v4/resolve/1f50ed5f6a5f029c598911f28c1f23147dea161c/qwen3.8-flash-next-uncensored-iqr-v4.rad
+    sha256: 97dc1045f8661b28335e6b7fc838d13924bbe317081f64cd8f0613364ca7febf
+  # The publisher distributes this checkpoint in six parts. Restore the assembled .rad.
+  - name: deepseek-v4.1-flash-1017-uncensored.rad
+    sha256: 7444650de88519317b8d626559f2675e47b93969aa78502c281669534916315d
 web_search_root: /home/llama/web-search-mcp
 web_search_revision: 441f53d3af51a93d437a43e7bde68e1fd1f8d691
 web_search_repo: https://github.com/itme-brain/web-search-mcp

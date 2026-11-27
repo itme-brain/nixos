@@ -1,20 +1,25 @@
 # Rigby Recovery
 
-The recovery playbook recreates Rigby's AI services on Ubuntu 26.04 LTS
-(amd64). The source revisions and model checksum are recorded in
-`playbooks/vars/main.yml`. The deployment configuration was captured from
-Rigby on 2026-11-13.
+The recovery playbook configures Rigby's AI services on Ubuntu 26.04 LTS
+(amd64). Source revisions and model checksums are recorded in
+`playbooks/vars/main.yml`. The fleet and service settings were compared with
+Rigby on 2026-11-27.
 
 ## Managed configuration
 
 - Ubuntu generic kernel and headers from the current 26.04 repositories.
-  The captured system uses kernel `7.0.0-43-generic`.
+  Rigby was running `7.0.0-44-generic` at the time of comparison.
 - AMD 31.60 DKMS driver, 26.14 graphics libraries, and ROCm 10.1 for gfx1201.
 - GPU overdrive enabled, runtime suspend disabled, and all R9700s capped at
   210 W with a −75 mV voltage offset.
-- Radiance v1.17.0, built with ROCm clang and FFmpeg, serving Qwen3.8 Flash Next
-  on three GPUs at `127.0.0.1:9332`. The unit retains the live TP3, placement,
-  context, KV-cache, speculative decoding, and sampling settings.
+- Radiance 2.3.0, built with ROCm clang and FFmpeg under
+  `/home/llama/servers/radiance/src`. The configuration in
+  `/home/llama/servers/radiance/configs/fleet.yaml` registers Inkling 2 Mini
+  (TP2, 1,048,576 context tokens), DeepSeek V4.1 Flash (TP4, 262,144 tokens),
+  and Qwen3.8 Flash Next (TP4, 262,144 tokens) on `127.0.0.1:9332`. The fleet
+  loads models on demand and keeps one resident at a time. Inkling reserves
+  KV cache for two full context windows. Qwen can use disk for its n-gram
+  table under RAM pressure.
 - LibreChat, MongoDB, Authentik OIDC login, file uploads, MCP integration, and
   the configured Radiance endpoint. Artifact generation is disabled.
 - Web-search MCP, its CPU LFM sidecar, SearXNG, Crawl4AI, Valkey, and the
@@ -51,7 +56,8 @@ them. A fresh install starts with fresh sessions.
    and passwordless sudo. BIOS/UEFI configuration remains a manual prerequisite.
 2. Clone this repository, including submodules, on the controller. The controller
    needs Ansible and SOPS plus an age identity authorized for both SOPS files.
-3. If recovering application data, stage a consistent backup on Rigby before
+3. Stage the assembled DeepSeek artifact as described below. If recovering
+   application data, stage a consistent backup on Rigby before
    running recovery; see the next section.
 4. From the repository root, run:
 
@@ -59,14 +65,17 @@ them. A fresh install starts with fresh sessions.
    just rigby-recover HOST=<initial-rigby-ip>
    ```
 
-The playbook installs the kernel/driver and reboots if those settings change,
-then builds application images and Radiance, downloads the model, and starts
-the services. The model is approximately 122 GB; budget disk space for that,
-builds and container images. Static networking is applied last and may move
-the SSH endpoint to `192.168.0.23`.
+The playbook installs the kernel and driver, reboots if those settings change,
+and builds the application images and Radiance. It verifies the model artifacts,
+downloads Inkling and Qwen as needed, starts the services, and checks their
+health endpoints and the authenticated model catalog. The three models occupy
+about 379 GiB, plus space for builds, container images, and staged restore
+files. Static networking is applied last and may move the SSH endpoint to
+`192.168.0.23`.
 
-GPU UUIDs default to the three installed cards. For replacement cards, override
-`radiance_gpu_ids` with their comma-separated UUIDs. Other deployment overrides
+GPU UUIDs default to the four installed cards. For replacement cards, override
+`radiance_gpu_ids` with their comma-separated UUIDs in the intended device order.
+Inkling uses the first two cards. Other deployment overrides
 can be passed through `ansible-playbook -e @recovery-overrides.yml` from this
 directory. The default reboot behavior is controlled by
 `rigby_reboot_after_kernel_install`.
@@ -89,17 +98,34 @@ can be restored by setting `rigby_data_archive` to its absolute target path.
 The playbook stops the LibreChat containers before extracting it and restores
 application ownership. Only restore archives you created and trust.
 
-The Qwen model is downloadable from its pinned Hugging Face revision, with the
-SHA-256 from the download metadata recorded in the variables file. Restoring
-`/home/llama/models/radiance` from backup avoids another download. Search caches
-and the CPU sidecar's model volume can be recreated automatically.
-Restore the shared Qwen chat template to
-`/home/llama/config/chat-templates/qwen3.8-flash-next.jinja` before starting
-Radiance.
+## Model artifacts
+
+Restore existing `.rad` files to `/home/llama/models/radiance`. The playbook
+verifies their SHA-256 checksums. It can fetch Inkling and Qwen from their pinned
+Hugging Face revisions. It installs the shared Qwen chat template from this
+repository at `/home/llama/config/chat-templates/qwen3.8-flash-next.jinja`.
+
+For DeepSeek, restore
+`/home/llama/models/radiance/deepseek-v4.1-flash-1017-uncensored.rad` or assemble
+it from the six parts in the
+[pinned publisher release](https://huggingface.co/bakon3/DeepSeek-V4.1-Flash-1017-uncensored-rad/tree/38eae5a026f31f5c14d18732f2d7f5d746628934).
+The assembled file must be readable by `llama`.
+
+The current DeepSeek container is text-only and depends on Rigby's locally
+patched plugin. Recovery builds the upstream release, so a clean recovery can
+list DeepSeek in the catalog while DeepSeek inference remains unavailable.
+When switching to the vision checkpoint, update the DeepSeek path in
+`radiance/fleet.yaml` and the matching artifact in `playbooks/vars/main.yml`.
+The recovery health check verifies model registration without loading weights.
+
+Search caches and the CPU sidecar's model volume can be recreated automatically.
 
 ## Deployment files
 
-- `radiance/` and `templates/radiance.service.j2`: GPU settings and inference unit.
+- `radiance/` and `templates/radiance.service.j2`: fleet settings, shared Qwen
+  template, GPU tuning, and the recovery unit. The recovery unit incorporates
+  the settings from the live fleet drop-in and replaces the two older Radiance
+  drop-ins if present.
 - `librechat/`: Compose configuration, application config and runtime image builds.
 - `web-search/`: Compose overrides, service unit and snapshot timer.
 - `gateway/`: both authentication proxies and their gateway unit.
