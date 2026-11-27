@@ -36,7 +36,7 @@ models:
     model: /home/llama/models/radiance/deepseek-v4.1-flash-1017-uncensored.rad
     tp: 4
     p2p: on
-    tp-wire: exact
+    tp-wire: wht6
     max-num-seqs: 4
     max-model-len: 262144
     placement: expert_tiered
