@@ -53,10 +53,10 @@ with lib;
       mesa
       mesa-demos
 
-      # NVIDIA packages: restore when switching back to the NVIDIA GPU.
-      # cudaPackages.cudatoolkit
-      # cudaPackages.cudnn
-      # nvidia-vaapi-driver
+      cudaPackages.cudatoolkit
+      cudaPackages.cudnn
+
+      nvidia-vaapi-driver
     ];
 
     hardware = {
@@ -65,24 +65,21 @@ with lib;
           updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
         };
       };
-      amdgpu.initrd.enable = true;
-      # NVIDIA configuration: restore when switching back to the NVIDIA GPU.
-      # nvidia = {
-      #   open = true;
-      #   modesetting.enable = true;
-      #   nvidiaSettings = true;
-      #   package = config.boot.kernelPackages.nvidiaPackages.stable;
-      # };
-      # nvidia-container-toolkit.enable = true;
+      nvidia = {
+        open = true;
+        modesetting.enable = true;
+        nvidiaSettings = true;
+        package = config.boot.kernelPackages.nvidiaPackages.stable;
+      };
+      nvidia-container-toolkit.enable = true;
       graphics = {
         enable = true;
         enable32Bit = true;
       };
     };
 
-    services.xserver.videoDrivers = [ "amdgpu" ];
-    # NVIDIA: restore this in place of the AMD driver when switching back.
-    # services.xserver.videoDrivers = [ "nvidia" ];
+    # Despite confusing name, this configures userspace nvidia libraries
+    services.xserver.videoDrivers = [ "nvidia" ];
 
     virtualisation.libvirtd = {
       enable = true;
