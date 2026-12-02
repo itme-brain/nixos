@@ -7,7 +7,10 @@ in
 { options.modules.user.utils.dev = { enable = mkEnableOption "user.utils.dev"; };
   config = mkIf cfg.enable {
     home.packages = with pkgs; [
-      unstable.claude-code
+      # Unstable's claude wrapper puts its alsa-lib on LD_LIBRARY_PATH, which every
+      # command Claude Code runs inherits. Use the system release's alsa-lib so
+      # those commands keep loading against the system glibc.
+      (unstable.claude-code.override { inherit (pkgs) alsa-lib; })
       unstable.codex
 
       nix-init
