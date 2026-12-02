@@ -1,0 +1,29 @@
+#!/usr/bin/python3
+"""Render the NGINX auth include from the shared runtime environment."""
+import os
+from pathlib import Path
+import re
+import tempfile
+
+key = os.environ.get("RADIANCE_API_KEY", "")
+if not re.fullmatch(r"[A-Za-z0-9_-]{24,128}", key):
+    raise SystemExit("RADIANCE_API_KEY is missing or has an unsupported format")
+
+target = Path("/etc/rigby/nginx-api-auth.conf")
+contents = (
+    'map $http_authorization $mcp_authorized {\n'
+    '    default 0;\n'
+    f'    "~^Bearer {key}$" 1;\n'
+    '}\n\n'
+    'map $host $rigby_ai_upstream_authorization {\n'
+    f'    default "Bearer {key}";\n'
+    '}\n'
+)
+try:
+    if target.read_text() == contents:
+        raise SystemExit(0)
+except FileNotFoundError:
+    pass
+with tempfile.NamedTemporaryFile(dir=target.parent, mode="w", delete=False) as temporary:
+    temporary.write(contents)
+os.replace(temporary.name, target)

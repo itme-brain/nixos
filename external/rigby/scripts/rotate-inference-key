@@ -1,0 +1,210 @@
+#!/usr/bin/env bash
+set +x
+set -euo pipefail
+umask 077
+
+case ${1:-} in
+  ''|check|sync-desktop) ;;
+  *) printf 'Usage: just rotate [check|sync-desktop]\n' >&2; exit 2 ;;
+esac
+
+scripts=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+repo=$(git -C "$scripts" rev-parse --show-toplevel)
+secret_path=secrets/system/llama.yaml
+secret_file=$repo/$secret_path
+state=$(git -C "$repo" rev-parse --absolute-git-dir)/inference-key-rotation
+rigby=${RIGBY_SSH_HOST:-rigby}
+server=${NIXOS_SERVER_SSH_HOST:-server}
+desktop=${NIXOS_DESKTOP_SSH_HOST:-desktop}
+ssh_options=(-o BatchMode=yes -o ConnectTimeout=10)
+consumers=(rigby edge desktop)
+
+exec 9>"$state.lock"
+flock -n 9 || { printf 'An inference key rotation is already running.\n' >&2; exit 1; }
+
+report_failure() {
+    local status=$?
+    if (( status != 0 )) && [[ -d $state ]]; then
+        printf 'Rotation is pending. Run just rotate again to finish deploying the same key.\n' >&2
+    fi
+}
+trap report_failure EXIT
+
+# The server's existing sops-nix identity can edit the encrypted file. Only the
+# ciphertext is written to a temporary file; reads emit the value to this script.
+sops_on_server() {
+    local action=$1 file=$2 program command
+    program=$(cat <<'REMOTE'
+        set -euo pipefail
+        umask 077
+        export SOPS_AGE_KEY_FILE=/var/lib/sops-nix/key.txt
+        file=$(mktemp /run/inference-key.XXXXXXXX.yaml)
+        trap 'rm -f -- "$file"' EXIT
+        cat >"$file"
+        case "$1" in
+          read) sops decrypt --extract '["LLAMA_API_KEY"]' "$file" ;;
+          generate)
+            key=$(od -An -v -tx1 -N32 /dev/urandom | tr -d " \n")
+            printf '"%s"\n' "$key" | sops set --value-stdin "$file" '["LLAMA_API_KEY"]' >/dev/null
+            cat "$file"
+            ;;
+        esac
+REMOTE
+    )
+    printf -v command '%q' "$program"
+    ssh "${ssh_options[@]}" "$server" "sudo -n bash -c $command -- $action" <"$file"
+}
+
+run_consumer() {
+    local host=$1 action=$2 command
+    printf -v command '%q' "$(<"$scripts/inference-key-consumer")"
+    ssh "${ssh_options[@]}" "$host" "sudo -n bash -c $command -- $action"
+}
+
+read_rigby() { run_consumer "$rigby" read-rigby; }
+read_edge() { run_consumer "$server" read-edge; }
+read_desktop() {
+    local command='file=/etc/inference/api-key
+        test -f "$file" && test ! -L "$file" &&
+        test "$(stat -c %U:%G:%a "$file")" = root:ai:640 && cat "$file"'
+    if [[ $(hostname -s) == desktop ]]; then
+        if [[ -e /etc/inference/api-key && ! -r /etc/inference/api-key &&
+              " $(id -nG "$(id -un)") " == *" ai "* ]]; then
+            # A session opened before the first deployment has stale supplementary groups.
+            sg ai -c "$command"
+        else
+            bash -c "$command"
+        fi
+    else
+        ssh "${ssh_options[@]}" "$desktop" "$command"
+    fi
+}
+verify_rigby() { printf '%s\n%s\n' "$1" "${2:-}" | run_consumer "$rigby" verify-rigby; }
+verify_edge() { printf '%s\n%s\n' "$1" "${2:-}" | run_consumer "$server" verify-edge; }
+verify_desktop() {
+    local live
+    live=$(read_desktop) || return
+    [[ $live == "$1" ]] || { printf 'Desktop inference key differs from SOPS.\n' >&2; return 1; }
+    printf 'Desktop inference key verified.\n'
+}
+apply_rigby() { printf '%s\n%s\n' "$next" "$previous" | run_consumer "$rigby" apply-rigby; }
+apply_edge() {
+    # The closure is already built. Re-exec would look for an unrelated NIX_PATH config.
+    NIX_SSHOPTS="${ssh_options[*]}" NIX_SUDOOPTS=-n nixos-rebuild switch \
+        --no-reexec --store-path "$edge_system" --target-host "$server" --sudo
+    run_consumer "$server" reload-edge
+}
+
+build_system() {
+    local host=$1 system
+    system=$(nix build --no-link --print-out-paths --no-write-lock-file \
+        "$repo#nixosConfigurations.$host.config.system.build.toplevel") || return
+    [[ $system == /nix/store/* && -x $system/bin/switch-to-configuration ]] || return 1
+    printf '%s\n' "$system"
+}
+
+apply_desktop() {
+    if [[ $(hostname -s) == desktop ]]; then
+        printf '%s\n' "$1" | sudo -n bash "$scripts/inference-key-consumer" apply-desktop
+    else
+        printf '%s\n' "$1" | run_consumer "$desktop" apply-desktop
+    fi
+}
+
+copy_secret() {
+    local updated
+    updated=$(mktemp "$(dirname "$secret_file")/.llama.XXXXXXXX")
+    if ! cat -- "$1" >"$updated" || ! chmod --reference="$secret_file" "$updated" ||
+        ! mv -fT -- "$updated" "$secret_file"; then
+        rm -f -- "$updated"
+        return 1
+    fi
+}
+
+valid_key() { [[ $1 =~ ^[A-Za-z0-9_-]{24,128}$ ]]; }
+
+if [[ ${1:-} == sync-desktop ]]; then
+    [[ ! -d $state ]] || { printf 'Run just rotate to finish the pending rotation.\n' >&2; exit 1; }
+    current=$(sops_on_server read "$secret_file")
+    valid_key "$current" || { printf 'The SOPS key has an unsupported format.\n' >&2; exit 1; }
+    if ! verify_desktop "$current" >/dev/null 2>&1; then
+        verify_edge "$current"
+        apply_desktop "$current"
+    fi
+    verify_desktop "$current"
+    exit 0
+fi
+
+if [[ ! -d $state ]]; then
+    previous=$(sops_on_server read "$secret_file")
+    valid_key "$previous" || { printf 'The SOPS key has an unsupported format.\n' >&2; exit 1; }
+    for consumer in "${consumers[@]}"; do
+        live=$("read_$consumer") || live=
+        if [[ $live != "$previous" ]]; then
+            printf '%s differs from the SOPS key.\n' "$consumer" >&2
+            if [[ $consumer == desktop ]]; then
+                printf 'Run just rotate sync-desktop to deploy the current key to desktop.\n' >&2
+            fi
+            exit 1
+        fi
+        "verify_$consumer" "$previous"
+    done
+    if [[ ${1:-} == check ]]; then
+        printf 'SOPS and all deployed consumers agree.\n'
+        exit 0
+    fi
+
+    pending=$(mktemp -d "$state.XXXXXXXX")
+    cp -- "$secret_file" "$pending/previous.yaml"
+    if ! sops_on_server generate "$pending/previous.yaml" >"$pending/next.yaml"; then
+        rm -- "$pending/previous.yaml" "$pending/next.yaml"
+        rmdir -- "$pending"
+        exit 1
+    fi
+    mv -T -- "$pending" "$state"
+elif [[ ${1:-} == check ]]; then
+    printf 'A rotation is pending. Run just rotate to finish it.\n' >&2
+    exit 1
+fi
+
+previous=$(sops_on_server read "$state/previous.yaml")
+next=$(sops_on_server read "$state/next.yaml")
+if ! valid_key "$previous" || ! valid_key "$next" || [[ $previous == "$next" ]]; then
+    printf 'The staged SOPS rotation is invalid.\n' >&2
+    exit 1
+fi
+if ! cmp -s "$secret_file" "$state/previous.yaml" && ! cmp -s "$secret_file" "$state/next.yaml"; then
+    printf 'The encrypted source changed during the rotation. Inspect %s before continuing.\n' "$state" >&2
+    exit 1
+fi
+for consumer in "${consumers[@]}"; do
+    live=$("read_$consumer")
+    [[ $live == "$previous" || $live == "$next" ]] ||
+        { printf '%s has a key outside the pending rotation.\n' "$consumer" >&2; exit 1; }
+done
+
+# Build the gateway's NixOS generation before restarting any service on Rigby.
+if ! cmp -s "$secret_file" "$state/next.yaml"; then
+    copy_secret "$state/next.yaml"
+fi
+edge_system=$(build_system server)
+
+for consumer in "${consumers[@]}"; do
+    if ! "verify_$consumer" "$next" "$previous" >/dev/null 2>&1; then
+        printf 'Deploying rotated key to %s…\n' "$consumer"
+        "apply_$consumer" "$next"
+    fi
+    "verify_$consumer" "$next" "$previous"
+done
+
+if ! cmp -s "$secret_file" "$state/next.yaml"; then
+    printf 'The encrypted source changed before commit. Inspect %s before continuing.\n' "$state" >&2
+    exit 1
+fi
+if ! git -C "$repo" diff --quiet HEAD -- "$secret_path"; then
+    git -C "$repo" commit --only -m "Rotate shared inference API key" -- "$secret_path"
+fi
+
+rm -- "$state/previous.yaml" "$state/next.yaml"
+rmdir -- "$state"
+printf 'Inference key rotated. Update the key file on clients outside this deployment.\n'

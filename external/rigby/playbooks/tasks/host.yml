@@ -79,7 +79,7 @@
 - name: Install Docker repository key
   ansible.builtin.get_url:
     url: https://download.docker.com/linux/ubuntu/gpg
-    dest: /etc/apt/keyrings/docker.asc
+    dest: "{{ docker_key_path }}"
     mode: "0644"
 
 - name: Configure Docker repository
@@ -113,6 +113,7 @@
   loop:
     - {name: llama, id: 1003}
     - {name: librechat, id: 1004}
+    - {name: openwebui, id: 1005}
 
 - name: Create application users with existing IDs
   ansible.builtin.user:
@@ -126,6 +127,7 @@
   loop:
     - {name: llama, id: 1003, groups: 'render,video,docker'}
     - {name: librechat, id: 1004, groups: docker}
+    - {name: openwebui, id: 1005, groups: docker}
 
 - name: Retain operator access to Docker and GPUs
   ansible.builtin.user:

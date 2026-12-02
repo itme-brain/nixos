@@ -5,10 +5,6 @@ let
     (user: user.modules.user.security.gpg.enable or false)
     (lib.attrValues config.home-manager.users);
 
-  devEnabled = lib.any
-    (user: user.modules.user.utils.dev.enable or false)
-    (lib.attrValues config.home-manager.users);
-
   sysModules = config.modules.system;
 
 in
@@ -17,17 +13,11 @@ in
   modules.system.sops.enable = true;
   modules.system.docker.enable = true;
 
-  # WiFi secrets
   sops.secrets = let wifi = { sopsFile = ../../../secrets/system/wifi.yaml; }; in {
     "WIFI_HOME_SSID" = wifi;
     "WIFI_HOME_PSK" = wifi;
     "WIFI_CAMS_SSID" = wifi;
     "WIFI_CAMS_PSK" = wifi;
-  } // lib.optionalAttrs devEnabled {
-    "LLAMA_API_KEY" = {
-      sopsFile = ../../../secrets/system/llama.yaml;
-      owner = config.user.name;
-    };
   };
 
   sops.templates."wifi-env".content = ''
@@ -37,12 +27,13 @@ in
     WIFI_CAMS_PSK=${config.sops.placeholder."WIFI_CAMS_PSK"}
   '';
 
+  users.groups.ai = {};
   users.users = {
     ${config.user.name} = {
       isNormalUser = true;
       linger = true;
       extraGroups = config.user.groups
-        ++ [ "video" "audio" "kvm" "libvirtd" "dialout" ];
+        ++ [ "video" "audio" "kvm" "libvirtd" "dialout" "ai" ];
       openssh.authorizedKeys.keys = [ "${config.user.keys.ssh.graphone}" ];
     };
   };

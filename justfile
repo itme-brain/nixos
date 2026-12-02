@@ -27,6 +27,11 @@ rigby-recover HOST=RIGBY_HOST:
 rigby-recover-dry-run HOST=RIGBY_HOST:
   @cd {{RIGBY_DIR}} && ansible-playbook -i "{{HOST}}," -u bryan playbooks/recover.yml --check --diff
 
+# Rotate the inference key, verify with check, or refresh desktop with sync-desktop.
+[group('rigby')]
+rotate mode="":
+  @bash {{RIGBY_DIR}}/scripts/rotate-inference-key {{quote(mode)}}
+
 # Validate system argument
 [private]
 _validate SYSTEM:

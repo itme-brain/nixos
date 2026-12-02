@@ -1,0 +1,64 @@
+name: open-webui
+services:
+  app:
+    image: openwebui-local:v0.13.5-brotli-fixed
+    pull_policy: never
+    user: "${OPENWEBUI_UID}:${OPENWEBUI_GID}"
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "127.0.0.1:${OPENWEBUI_PORT:-3080}:8080"
+    extra_hosts:
+      - host.docker.internal:host-gateway
+      - auth.ramos.codes:192.168.0.154
+    networks:
+      default: {}
+      rigby-ai:
+        ipv4_address: 172.31.254.2
+    env_file:
+      - path: ./secrets.env
+        format: raw
+    environment:
+      WEBUI_URL: https://ai.ramos.codes
+      STATIC_DIR: /app/backend/data/static
+      CORS_ALLOW_ORIGIN: https://ai.ramos.codes
+      WEBUI_AUTH: "true"
+      ENABLE_LOGIN_FORM: "false"
+      ENABLE_SIGNUP: "false"
+      ENABLE_OAUTH_SIGNUP: "true"
+      ENABLE_OAUTH_PERSISTENT_CONFIG: "false"
+      OAUTH_PROVIDER_NAME: Authentik
+      OAUTH_SCOPES: openid profile email offline_access
+      OAUTH_CODE_CHALLENGE_METHOD: S256
+      OAUTH_AUTO_REDIRECT: "true"
+      OPENID_PROVIDER_URL: https://auth.ramos.codes/application/o/librechat/.well-known/openid-configuration
+      OPENID_REDIRECT_URI: https://ai.ramos.codes/oauth/oidc/callback
+      WEBUI_SESSION_COOKIE_SECURE: "true"
+      WEBUI_AUTH_COOKIE_SECURE: "true"
+      ENABLE_OLLAMA_API: "false"
+      ENABLE_DIRECT_CONNECTIONS: "false"
+      OPENAI_API_BASE_URL: http://172.31.254.1:9333/v1
+      OPENAI_API_CONFIGS: '{"0":{"model_ids":["Inkling-2-Mini"]}}'
+      DEFAULT_MODELS: Inkling-2-Mini
+      ENABLE_IMAGE_GENERATION: "true"
+      IMAGE_GENERATION_ENGINE: openai
+      IMAGES_OPENAI_API_BASE_URL: http://172.31.254.1:9333/v1
+      IMAGE_GENERATION_MODEL: NoctQ-V4
+      IMAGE_SIZE: 1024x1024
+      ENABLE_IMAGE_EDIT: "true"
+      IMAGE_EDIT_ENGINE: openai
+      IMAGES_EDIT_OPENAI_API_BASE_URL: http://172.31.254.1:9333/v1
+      IMAGE_EDIT_MODEL: NoctQ-V4
+      ENABLE_OPENAI_IMAGE_EDIT_NORMALIZATION: "false"
+      SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
+      REQUESTS_CA_BUNDLE: /etc/ssl/certs/ca-certificates.crt
+    volumes:
+      - "${OPENWEBUI_DATA_DIR:-./data}:/app/backend/data"
+      - /etc/infra-pki/certs:/etc/ssl/certs:ro
+
+networks:
+  rigby-ai:
+    external: true

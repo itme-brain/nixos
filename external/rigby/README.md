@@ -2,37 +2,36 @@
 
 The recovery playbook configures Rigby's AI services on Ubuntu 26.04 LTS
 (amd64). Source revisions and model checksums are recorded in
-`playbooks/vars/main.yml`. The fleet and service settings were compared with
-Rigby on 2026-11-27.
+`playbooks/vars/main.yml`. The fleet and application settings were compared
+with Rigby on 2026-12-02.
 
 ## Managed configuration
 
 - Ubuntu generic kernel and headers from the current 26.04 repositories.
-  Rigby was running `7.0.0-44-generic` at the time of comparison.
 - Kernel crash dumps via Ubuntu's `kdump-tools`, stored locally in `/var/crash`.
 - AMD 31.60 DKMS driver, 26.14 graphics libraries, and ROCm 10.1 for gfx1201.
 - GPU overdrive enabled, runtime suspend disabled, and all R9700s capped at
   210 W with a −75 mV voltage offset.
 - Radiance 2.3.0, built with ROCm clang and FFmpeg under
-  `/home/llama/servers/radiance/src`. The configuration in
-  `/home/llama/servers/radiance/configs/fleet.yaml` registers Inkling 2 Mini
-  (TP2, 1,048,576 context tokens), DeepSeek V4.1 Flash (TP4, 262,144 tokens),
-  and Qwen3.8 Flash Next (TP4, 262,144 tokens) on `127.0.0.1:9332`. The fleet
-  loads models on demand and keeps one resident at a time. Inkling reserves
-  KV cache for two full context windows. Qwen can use disk for its n-gram
-  table under RAM pressure.
-- LibreChat, MongoDB, Authentik OIDC login, file uploads, MCP integration, and
-  the configured Radiance endpoint. Artifact generation is disabled.
+  `/home/llama/servers/radiance/src` with Rigby's card-scoped scheduler fix.
+  Inkling 2 Mini is pinned at TP1 on GPU 0 with a 1,024,000-token context.
+  NoctQ-V4 warms up at TP2 on GPUs 1 and 2 with a reserved conditioning cache.
+- Open WebUI is the default frontend at `ai.ramos.codes`, with Authentik
+  OIDC, Inkling chat, and NoctQ generation and editing. LibreChat and MongoDB
+  are available through `librechat.service` as the alternate frontend.
 - Web-search MCP, its CPU LFM sidecar, SearXNG, Crawl4AI, Valkey, and the
   five-minute Valkey snapshot timer.
-- The authenticated MCP proxy on port 8002 and LibreChat/inference gateway on
-  port 9331, including the existing restrictions on direct browser access.
+- NGINX gateways for the frontend and inference on port 9331 and authenticated
+  MCP on port 8002. The private Docker bridge gives the two frontends access
+  on port 9333. The gateway supplies the upstream bearer key.
 - Host/container CA policy, Docker CE, application users, permissions,
   systemd startup, and static networking.
 
 The existing NixOS server at `192.168.0.154` supplies the public reverse proxy
 and Authentik. Its database, OIDC application, certificates and whitelist are
-separate from Rigby recovery and must remain available.
+separate from Rigby recovery. The existing OIDC provider allows
+`https://ai.ramos.codes/oauth/oidc/callback` for Open WebUI and
+`https://ai.ramos.codes/oauth/openid/callback` for LibreChat.
 
 ## Secrets
 
@@ -41,15 +40,16 @@ The controller reads the existing SOPS files with `sudo -n sops`:
 - `secrets/system/llama.yaml`: the shared inference and MCP API key.
 - `secrets/system/authentik.env`: `LIBRECHAT_OIDC_SECRET`.
 
-Application environments and the gateway authentication map are rendered from
-these values with Ansible logging disabled. There is no host-secret snapshot
-or second copy of the shared secrets.
+Recovery renders the inference key into `/etc/rigby/ai.env`. The gateway
+generates the NGINX authentication include from that file at startup. Both
+frontends use the private gateway with no copy of the inference key. Use
+`just rotate check` to verify the deployed key against SOPS.
 
-LibreChat session/encryption keys and the search stack's internal tokens are
-generated on the recovered host. They persist in owner-only
-`/home/librechat/deployment/runtime-secrets.json` and
-`/home/llama/deployment/runtime-secrets.json`. Subsequent playbook runs reuse
-them. A fresh install starts with fresh sessions.
+Frontend session keys and internal search tokens persist in owner-only
+`deployment/runtime-secrets.json` files in the respective service users'
+home directories. Recovery reuses these keys or imports the frontend keys
+from the existing env files on the first run. A fresh install starts with
+fresh sessions.
 
 ## Install and recover
 
@@ -57,9 +57,8 @@ them. A fresh install starts with fresh sessions.
    and passwordless sudo. BIOS/UEFI configuration remains a manual prerequisite.
 2. Clone this repository, including submodules, on the controller. The controller
    needs Ansible and SOPS plus an age identity authorized for both SOPS files.
-3. Stage the assembled DeepSeek artifact as described below. If recovering
-   application data, stage a consistent backup on Rigby before
-   running recovery; see the next section.
+3. To recover application data, stage a consistent backup on Rigby before
+   running recovery.
 4. From the repository root, run:
 
    ```sh
@@ -68,18 +67,22 @@ them. A fresh install starts with fresh sessions.
 
 The playbook installs the kernel and driver, reboots if those settings change,
 and builds the application images and Radiance. It verifies the model artifacts,
-downloads Inkling and Qwen as needed, starts the services, and checks their
-health endpoints and the authenticated model catalog. The three models occupy
-about 379 GiB, plus space for builds, container images, and staged restore
-files. Static networking is applied last and may move the SSH endpoint to
+downloads Inkling and NoctQ as needed, starts Open WebUI, and verifies the
+authenticated fleet and private gateway. The two model files occupy about
+31 GiB, plus space for builds, container images, and staged restore files.
+Static networking is applied last and may move the SSH endpoint to
 `192.168.0.23`.
 
-GPU UUIDs default to the four installed cards. For replacement cards, override
+GPU UUIDs default to the three installed cards. For replacement cards, override
 `radiance_gpu_ids` with their comma-separated UUIDs in the intended device order.
-Inkling uses the first two cards. Other deployment overrides
+Inkling uses the first card. Other deployment overrides
 can be passed through `ansible-playbook -e @recovery-overrides.yml` from this
 directory. The default reboot behavior is controlled by
 `rigby_reboot_after_kernel_install`.
+
+To switch to LibreChat, disable and stop `open-webui.service`, then enable and
+start `librechat.service`. Reverse those steps to switch back. Both use the
+same public URL.
 
 ## GPU hang diagnostics
 
@@ -100,47 +103,39 @@ The playbook restores configuration, not conversation history or uploaded files
 from Git. Without a data backup, MongoDB starts empty and users sign in again.
 Back up the following separately:
 
-- `/home/librechat/LibreChat/data-node`: MongoDB data, including accounts,
-  conversations, agents and settings.
+- `/home/openwebui/OpenWebUI/data` for Open WebUI conversations, files and
+  settings. Preserve its `deployment/runtime-secrets.json` under
+  `/home/openwebui`, or `OpenWebUI/secrets.env` for backups taken before
+  recovery managed the session key.
+- `/home/librechat/LibreChat/data-node` for MongoDB data, including accounts,
+  conversations, settings and the saved Main agent used by the model picker.
 - `/home/librechat/LibreChat/uploads`, `images`, `data`, and `skill`.
 - `/home/librechat/deployment/runtime-secrets.json` if retaining encrypted
-  credentials stored in the LibreChat database.
+  credentials stored in the LibreChat database. For backups taken before
+  recovery managed these keys, preserve `/home/librechat/LibreChat/.env`.
 
 Take filesystem backups of MongoDB only while its container is stopped, or use
 MongoDB's dump/restore tools. A staged tar archive with paths relative to `/`
 can be restored by setting `rigby_data_archive` to its absolute target path.
-The playbook stops the LibreChat containers before extracting it and restores
+The playbook stops both frontends before extracting it and restores
 application ownership. Only restore archives you created and trust.
 
 ## Model artifacts
 
-Restore existing `.rad` files to `/home/llama/models/radiance`. The playbook
-verifies their SHA-256 checksums. It can fetch Inkling and Qwen from their pinned
-Hugging Face revisions. It installs the shared Qwen chat template from this
-repository at `/home/llama/config/chat-templates/qwen3.8-flash-next.jinja`.
-
-For DeepSeek, restore
-`/home/llama/models/radiance/deepseek-v4.1-flash-1017-uncensored.rad` or assemble
-it from the six parts in the
-[pinned publisher release](https://huggingface.co/bakon3/DeepSeek-V4.1-Flash-1017-uncensored-rad/tree/38eae5a026f31f5c14d18732f2d7f5d746628934).
-The assembled file must be readable by `llama`.
-
-The current DeepSeek container is text-only and depends on Rigby's locally
-patched plugin. Recovery builds the upstream release, so a clean recovery can
-list DeepSeek in the catalog while DeepSeek inference remains unavailable.
-When switching to the vision checkpoint, update the DeepSeek path in
-`radiance/fleet.yaml` and the matching artifact in `playbooks/vars/main.yml`.
-The recovery health check verifies model registration without loading weights.
+The playbook downloads the pinned Inkling and NoctQ `.rad` files into the
+`text/` and `image/` directories under `/home/llama/models/radiance`. Existing
+copies are checked against their SHA-256 checksums. Other weights, including
+the inactive MiniMax video weights, can be restored separately from backup.
 
 Search caches and the CPU sidecar's model volume can be recreated automatically.
 
 ## Deployment files
 
-- `radiance/` and `templates/radiance.service.j2`: fleet settings, shared Qwen
-  template, GPU tuning, and the recovery unit. The recovery unit incorporates
+- `radiance/` and `templates/radiance.service.j2`: fleet settings, scheduler
+  patch, GPU tuning, and the recovery unit. The recovery unit incorporates
   the settings from the live fleet drop-in and replaces the two older Radiance
   drop-ins if present.
-- `librechat/`: Compose configuration, application config and runtime image builds.
+- `open-webui/` and `librechat/`: frontend configuration and runtime image builds.
 - `web-search/`: Compose overrides, service unit and snapshot timer.
 - `gateway/`: both authentication proxies and their gateway unit.
 - `templates/`: application environments and host repository/network definitions.

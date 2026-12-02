@@ -9,16 +9,14 @@ interface:
     public: false
 mcpSettings:
   allowedDomains:
-    - 'http://host.docker.internal:8002'
+    - 'http://172.31.254.1:9333'
   allowedAddresses:
-    - 'host.docker.internal:8002'
+    - '172.31.254.1:9333'
 mcpServers:
   web-search:
     type: streamable-http
     requiresOAuth: false
-    url: 'http://host.docker.internal:8002/mcp'
-    headers:
-      Authorization: 'Bearer ${LLAMA_API_KEY}'
+    url: 'http://172.31.254.1:9333/mcp/web-search'
     chatMenu: true
     timeout: 60000
 endpoints:
@@ -40,13 +38,13 @@ endpoints:
       - ocr
   custom:
     - name: Radiance
-      apiKey: '${RADIANCE_API_KEY}'
-      baseURL: 'http://host.docker.internal:9331/v1'
+      apiKey: local-gateway
+      baseURL: 'http://172.31.254.1:9333/v1'
       models:
-        default: ['Qwen3.8-Flash-Next']
-        fetch: true
+        default: ['Inkling-2-Mini']
+        fetch: false
       titleConvo: true
-      titleModel: Qwen3.8-Flash-Next
+      titleModel: Inkling-2-Mini
       titleMethod: completion
       modelDisplayLabel: Radiance
 
@@ -56,3 +54,14 @@ fileConfig:
       defaultLLMDeliveryPath:
         overrides:
           application/pdf: text
+
+modelSpecs:
+  prioritize: true
+  list:
+    - name: inkling-media
+      label: Main
+      description: Chat and image generation on rigby
+      default: true
+      preset:
+        endpoint: agents
+        agent_id: agent_radiance_media

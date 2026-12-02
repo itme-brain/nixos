@@ -6,6 +6,10 @@ services:
     restart: unless-stopped
     ports:
     - 127.0.0.1:3080:3080
+    networks:
+      default: {}
+      rigby-ai:
+        ipv4_address: 172.31.254.3
     extra_hosts:
     - host.docker.internal:host-gateway
     - auth.ramos.codes:192.168.0.154
@@ -13,7 +17,7 @@ services:
       HOST: 0.0.0.0
       PORT: 3080
       MONGO_URI: mongodb://mongodb:27017/LibreChat
-      ENDPOINTS: custom
+      ENDPOINTS: agents,custom
       SEARCH: 'false'
       SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
       SSL_CERT_DIR: /etc/ssl/certs
@@ -64,3 +68,7 @@ services:
       AWS_CA_BUNDLE: /etc/ssl/certs/ca-certificates.crt
       PIP_CERT: /etc/ssl/certs/ca-certificates.crt
       UV_NATIVE_TLS: 'true'
+
+networks:
+  rigby-ai:
+    external: true

@@ -66,3 +66,26 @@ sops -d secrets/system/wifi.yaml
 # Update .sops.yaml with new keys, then:
 sops updatekeys secrets/system/wifi.yaml
 ```
+
+## Rotate the shared inference API key
+
+Run `just rotate check` to compare the current SOPS key with Rigby,
+the NixOS gateway, and desktop. Run `just rotate` to generate and deploy a
+replacement. The command builds and activates the `server` NixOS
+configuration and briefly restarts Radiance and both Rigby gateways.
+It uses SSH to reach desktop when run from another host. Set
+`NIXOS_DESKTOP_SSH_HOST` if you use a different SSH alias.
+
+The rotation script replaces desktop's `/etc/inference/api-key` atomically,
+with read access for group `ai`. Pi reads the file for inference and web search.
+NixOS manages group membership. `just switch` leaves the file in place.
+Run `just rotate sync-desktop` to deploy the existing key to desktop.
+Open WebUI and LibreChat use the private gateway and need no credential updates.
+Update the key file on other clients from `secrets/system/llama.yaml`
+after the cutover.
+
+After verifying all targets, `just rotate` commits only the updated encrypted
+file. The commit stays local. If deployment or the commit fails, rerun
+`just rotate` to finish with the same key. To add a consumer, add it to the
+`consumers` list in `external/rigby/scripts/rotate-inference-key` and define
+its read, apply, and verify functions.

@@ -4,20 +4,24 @@
     path: "{{ item.path }}"
     state: directory
     owner: "{{ item.owner }}"
-    group: "{{ item.owner }}"
+    group: "{{ item.group | default(item.owner) }}"
     mode: "{{ item.mode | default('0750') }}"
   loop:
     - {path: /home/llama, owner: llama}
-    - {path: /home/llama/servers, owner: llama}
-    - {path: /home/llama/models, owner: llama}
-    - {path: /home/llama/models/radiance, owner: llama}
-    - {path: /home/llama/gateway, owner: llama}
-    - {path: /home/llama/deployment, owner: llama}
+    - {path: /home/llama/servers, owner: llama, mode: '0775'}
+    - {path: /home/llama/models, owner: llama, mode: '0775'}
+    - {path: /home/llama/models/radiance, owner: llama, mode: '0775'}
+    - {path: /home/llama/gateway, owner: llama, mode: '0755'}
+    - {path: /home/llama/deployment, owner: root, mode: '0755'}
     - {path: /home/llama/deployment/crawl4ai, owner: llama}
     - {path: /home/librechat, owner: librechat}
     - {path: /home/librechat/deployment, owner: librechat}
-    - {path: /etc/radiance, owner: root}
-    - {path: /etc/web-search-mcp, owner: root}
+    - {path: /home/openwebui, owner: openwebui}
+    - {path: '{{ open_webui_root }}', owner: openwebui}
+    - {path: /home/openwebui/deployment, owner: openwebui}
+    - {path: /etc/radiance, owner: root, group: llama}
+    - {path: /etc/rigby, owner: root, group: llama}
+    - {path: /etc/web-search-mcp, owner: root, mode: '0755'}
     - {path: /usr/local/lib/infra-security, owner: root, mode: '0755'}
 
 - name: Check out pinned application source
@@ -47,6 +51,8 @@
     - {path: '{{ librechat_root }}/images', owner: librechat}
     - {path: '{{ librechat_root }}/data', owner: librechat}
     - {path: '{{ librechat_root }}/skill', owner: librechat}
+    - {path: '{{ open_webui_root }}/data', owner: openwebui}
+    - {path: '{{ open_webui_root }}/data/static', owner: openwebui}
 
 - name: Install current public application configuration
   ansible.builtin.copy:
@@ -54,7 +60,7 @@
     dest: "{{ item.dest }}"
     owner: "{{ item.owner }}"
     group: "{{ item.owner }}"
-    mode: "0644"
+    mode: "{{ item.mode | default('0644') }}"
     unsafe_writes: true
   loop:
     - {src: 'gateway/nginx.conf', dest: /home/llama/gateway/nginx.conf, owner: llama}
@@ -62,6 +68,17 @@
     - {src: 'web-search/docker-compose.override.yml', dest: '{{ web_search_root }}/docker-compose.override.yml', owner: llama}
     - {src: 'librechat/compose.radiance.yaml', dest: '{{ librechat_root }}/compose.radiance.yaml', owner: librechat}
     - {src: 'librechat/librechat.radiance.yaml', dest: '{{ librechat_root }}/librechat.radiance.yaml', owner: librechat}
+    - {src: 'open-webui/compose.yaml', dest: '{{ open_webui_root }}/compose.yaml', owner: openwebui, mode: '0640'}
+    - {src: 'open-webui/compose.env', dest: '{{ open_webui_root }}/.env', owner: openwebui, mode: '0640'}
+
+- name: Install private gateway helpers
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../gateway/bin/{{ item }}"
+    dest: "/usr/local/sbin/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop: [ensure-rigby-ai-network, render-rigby-ai-auth]
 
 - name: Install container build contexts
   ansible.builtin.copy:
@@ -73,19 +90,27 @@
   loop:
     - {src: 'librechat/Dockerfile', dest: /home/librechat/deployment/Dockerfile, owner: librechat}
     - {src: 'librechat/Dockerfile.mongodb', dest: /home/librechat/deployment/Dockerfile.mongodb, owner: librechat}
+    - {src: 'librechat/Dockerfile.radiance-image', dest: /home/librechat/deployment/Dockerfile.radiance-image, owner: librechat}
+    - {src: 'librechat/overrides/', dest: /home/librechat/deployment/overrides/, owner: librechat}
     - {src: 'librechat/libbrotli1_1.1.0-2build2+infra1_amd64.deb', dest: /home/librechat/deployment/libbrotli1_1.1.0-2build2+infra1_amd64.deb, owner: librechat}
     - {src: 'librechat/compose.security.yaml', dest: /home/librechat/deployment/compose.security.yaml, owner: librechat}
     - {src: 'crawl4ai/Dockerfile', dest: /home/llama/deployment/crawl4ai/Dockerfile, owner: llama}
     - {src: 'crawl4ai/patch-vendored-brotli.py', dest: /home/llama/deployment/crawl4ai/patch-vendored-brotli.py, owner: llama}
     - {src: 'crawl4ai/compose.security.yaml', dest: /home/llama/deployment/crawl4ai/compose.security.yaml, owner: llama}
+    - {src: 'open-webui/Dockerfile', dest: /home/openwebui/deployment/Dockerfile, owner: openwebui}
 
-- name: Stop existing application containers before restoring a data archive
-  ansible.builtin.command:
-    argv: [docker, compose, -f, compose.radiance.yaml, -f, /home/librechat/deployment/compose.security.yaml, stop]
-    chdir: "{{ librechat_root }}"
-  become_user: librechat
+- name: Find existing frontends before restoring a data archive
+  ansible.builtin.service_facts:
   when: rigby_data_archive | length > 0
-  changed_when: true
+
+- name: Stop existing frontends before restoring a data archive
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+  loop: [open-webui.service, librechat.service]
+  when:
+    - rigby_data_archive | length > 0
+    - item in ansible_facts.services
 
 - name: Restore persistent application data from a staged archive
   ansible.builtin.unarchive:
@@ -104,13 +129,22 @@
   loop: [data-node, uploads, logs, images, data, skill]
   when: rigby_data_archive | length > 0
 
+- name: Restore Open WebUI data ownership after archive extraction
+  ansible.builtin.file:
+    path: "{{ open_webui_root }}/data"
+    owner: openwebui
+    group: openwebui
+    recurse: true
+  when: rigby_data_archive | length > 0
+
 - name: Generate LibreChat-local keys once per installation
   ansible.builtin.command:
     argv:
       - /usr/bin/python3
       - -c
       - |
-        import json, os, secrets
+        import ast, json, os, secrets
+        from pathlib import Path
         path = '/home/librechat/deployment/runtime-secrets.json'
         keys = {
             'CREDS_KEY': secrets.token_hex(32),
@@ -119,11 +153,34 @@
             'JWT_REFRESH_SECRET': secrets.token_hex(64),
             'OPENID_SESSION_SECRET': secrets.token_hex(64),
         }
+        existing = Path('{{ librechat_root }}/.env')
+        if existing.is_file():
+            for line in existing.read_text().splitlines():
+                name, _, value = line.partition('=')
+                if name in keys and value:
+                    keys[name] = ast.literal_eval(value) if value[0] in ("'", '"') else value
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, 'w') as out:
             json.dump(keys, out)
     creates: /home/librechat/deployment/runtime-secrets.json
-  become_user: librechat
+  no_log: true
+
+- name: Preserve or generate Open WebUI's session key
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -c
+      - |
+        import json, os, secrets
+        from pathlib import Path
+        path = '/home/openwebui/deployment/runtime-secrets.json'
+        env = Path('{{ open_webui_root }}/secrets.env')
+        key = next((line.partition('=')[2] for line in env.read_text().splitlines()
+                    if line.startswith('WEBUI_SECRET_KEY=')), '') if env.is_file() else ''
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, 'w') as out:
+            json.dump({'WEBUI_SECRET_KEY': key or secrets.token_hex(48)}, out)
+    creates: /home/openwebui/deployment/runtime-secrets.json
   no_log: true
 
 - name: Generate search-internal keys once per installation
@@ -142,43 +199,52 @@
         with os.fdopen(fd, 'w') as out:
             json.dump(keys, out)
     creates: /home/llama/deployment/runtime-secrets.json
-  become_user: llama
   no_log: true
 
-- name: Read LibreChat-local keys
+- name: Read application-local keys
   ansible.builtin.slurp:
-    src: /home/librechat/deployment/runtime-secrets.json
-  register: librechat_key_file
+    src: "/home/{{ item }}/deployment/runtime-secrets.json"
+  loop: [librechat, openwebui, llama]
+  register: rigby_runtime_keys
   no_log: true
-
-- name: Read search-internal keys
-  ansible.builtin.slurp:
-    src: /home/llama/deployment/runtime-secrets.json
-  register: search_key_file
-  no_log: true
+  when: not ansible_check_mode
 
 - name: Keep application-local keys in memory
   ansible.builtin.set_fact:
-    librechat_runtime_secrets: "{{ librechat_key_file.content | b64decode | from_json }}"
-    search_runtime_secrets: "{{ search_key_file.content | b64decode | from_json }}"
+    librechat_runtime_secrets: "{{ rigby_runtime_keys.results[0].content | b64decode | from_json }}"
+    open_webui_runtime_secrets: "{{ rigby_runtime_keys.results[1].content | b64decode | from_json }}"
+    search_runtime_secrets: "{{ rigby_runtime_keys.results[2].content | b64decode | from_json }}"
     cacheable: false
   no_log: true
+  when: not ansible_check_mode
 
-- name: Render application environments and authentication
+- name: Render application environments and the shared key
   ansible.builtin.template:
     src: "{{ playbook_dir }}/../templates/{{ item.src }}"
     dest: "{{ item.dest }}"
     owner: "{{ item.owner }}"
-    group: "{{ item.owner }}"
+    group: "{{ item.group | default(item.owner) }}"
     mode: "{{ item.mode | default('0600') }}"
     unsafe_writes: true
   loop:
-    - {src: radiance-api.env.j2, dest: /etc/radiance/api.env, owner: root}
-    - {src: api-auth.conf.j2, dest: /etc/web-search-mcp/api-auth.conf, owner: root}
+    - {src: radiance-api.env.j2, dest: /etc/rigby/ai.env, owner: root, group: llama, mode: '0640'}
     - {src: librechat.env.j2, dest: '{{ librechat_root }}/.env', owner: librechat}
+    - {src: open-webui-secrets.env.j2, dest: '{{ open_webui_root }}/secrets.env', owner: openwebui}
     - {src: web-search.env.j2, dest: '{{ web_search_root }}/.env', owner: llama}
     - {src: searxng-settings.yml.j2, dest: '{{ web_search_root }}/searxng/config/settings.yml', owner: llama, mode: '0644'}
   no_log: true
+  when: not ansible_check_mode
+
+- name: Point compatibility paths at the shared key and generated gateway include
+  ansible.builtin.file:
+    src: "{{ item.src }}"
+    path: "{{ item.path }}"
+    state: link
+    follow: false
+    force: true
+  loop:
+    - {src: /etc/rigby/ai.env, path: /etc/radiance/api.env}
+    - {src: /etc/rigby/nginx-api-auth.conf, path: /etc/web-search-mcp/api-auth.conf}
 
 - name: Apply host and container CA trust policy
   ansible.builtin.include_tasks: pki.yml
@@ -191,6 +257,7 @@
   loop:
     - {tag: 'librechat-local:v0.8.8-node24.22.1', dockerfile: Dockerfile}
     - {tag: 'mongo-local:8.0.20-brotli-fixed', dockerfile: Dockerfile.mongodb}
+    - {tag: 'librechat-local:v0.8.8-radiance-image-default-storage', dockerfile: Dockerfile.radiance-image}
   changed_when: true
 
 - name: Build the pinned Crawl4AI runtime image
@@ -198,6 +265,13 @@
     argv: [docker, build, -t, 'crawl4ai-local:0.9.5-node24.22.1-brotli1.2.1', .]
     chdir: /home/llama/deployment/crawl4ai
   become_user: llama
+  changed_when: true
+
+- name: Build Open WebUI with the fixed Pillow decoder from the Crawl4AI image
+  ansible.builtin.command:
+    argv: [docker, build, -t, 'openwebui-local:v0.13.5-brotli-fixed', .]
+    chdir: /home/openwebui/deployment
+  become_user: openwebui
   changed_when: true
 
 - name: Pull the gateway image used by the systemd unit
@@ -255,11 +329,30 @@
     mode: "0644"
   loop:
     - {src: 'librechat/librechat.service', name: librechat.service}
+    - {src: 'open-webui/open-webui.service', name: open-webui.service}
     - {src: 'gateway/llama-gateway.service', name: llama-gateway.service}
     - {src: 'web-search/web-search-mcp.service', name: web-search-mcp.service}
     - {src: 'web-search/web-search-valkey-snapshot.service', name: web-search-valkey-snapshot.service}
     - {src: 'web-search/web-search-valkey-snapshot.timer', name: web-search-valkey-snapshot.timer}
     - {src: 'radiance/r9700-tune.service', name: r9700-tune.service}
+
+- name: Create frontend unit override directories
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.service.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: [librechat, open-webui]
+
+- name: Make both frontends wait for the private gateway
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../gateway/ai-gateway.conf"
+    dest: "/etc/systemd/system/{{ item }}.service.d/ai-gateway.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [librechat, open-webui]
 
 - name: Remove superseded web-search unit overrides
   ansible.builtin.file:

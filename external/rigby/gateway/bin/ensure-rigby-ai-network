@@ -1,0 +1,23 @@
+#!/usr/bin/python3
+"""Create the private frontend bridge, or verify an existing bridge."""
+import json
+import subprocess
+
+name = "rigby-ai"
+subnet = "172.31.254.0/28"
+gateway = "172.31.254.1"
+command = ["/usr/bin/docker", "network"]
+inspection = subprocess.run([*command, "inspect", name], capture_output=True, text=True)
+if inspection.returncode != 0:
+    subprocess.run([
+        *command, "create", "--driver", "bridge", "--internal",
+        "--subnet", subnet, "--gateway", gateway, name,
+    ], check=True, stdout=subprocess.DEVNULL)
+    inspection = subprocess.run([*command, "inspect", name], capture_output=True, text=True, check=True)
+network = json.loads(inspection.stdout)[0]
+matches = any(
+    pool.get("Subnet") == subnet and pool.get("Gateway") == gateway
+    for pool in network["IPAM"]["Config"]
+)
+if network["Driver"] != "bridge" or not network["Internal"] or not matches:
+    raise SystemExit(f"{name} does not match the configured private bridge")

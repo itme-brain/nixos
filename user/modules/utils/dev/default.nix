@@ -30,9 +30,6 @@ in
     ];
 
     programs = {
-      bash = {
-        initExtra = "export LLAMA_API_KEY=$(cat /run/secrets/LLAMA_API_KEY)";
-      };
       direnv = {
         enable = true;
         enableBashIntegration = true;

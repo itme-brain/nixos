@@ -1,16 +1,19 @@
 ---
 - name: Create Radiance configuration and artifact directories
   ansible.builtin.file:
-    path: "{{ item }}"
+    path: "{{ item.path }}"
     state: directory
     owner: llama
     group: llama
-    mode: "0750"
+    mode: "{{ item.mode | default('0750') }}"
   loop:
-    - "{{ radiance_root | dirname }}"
-    - "{{ radiance_fleet_config | dirname }}"
-    - "{{ radiance_weights_dir }}"
-    - /home/llama/config/chat-templates
+    - {path: '{{ radiance_root | dirname }}'}
+    - {path: '{{ radiance_fleet_config | dirname }}'}
+    - {path: '{{ radiance_weights_dir }}', mode: '0775'}
+    - {path: '{{ radiance_weights_dir }}/text', mode: '0755'}
+    - {path: '{{ radiance_weights_dir }}/image', mode: '0755'}
+    - {path: '{{ radiance_weights_dir }}/video', mode: '0755'}
+    - {path: '{{ radiance_weights_dir }}/decisions', mode: '0755'}
 
 - name: Check the existing Radiance source revision
   ansible.builtin.command:
@@ -37,6 +40,32 @@
   ansible.builtin.stat:
     path: "{{ radiance_root }}/build-release/bin/radiance"
   register: radiance_binary
+
+- name: Install the active Radiance scheduler patch
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../radiance/fleet-card-fallback.patch"
+    dest: "{{ radiance_fleet_config | dirname }}/fleet-card-fallback.patch"
+    owner: llama
+    group: llama
+    mode: "0640"
+
+- name: Check whether the Radiance scheduler patch is already applied
+  ansible.builtin.command:
+    argv: [git, -C, '{{ radiance_root }}', apply, --reverse, --check, '{{ radiance_fleet_config | dirname }}/fleet-card-fallback.patch']
+  become_user: llama
+  register: radiance_scheduler_status
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Apply the Radiance scheduler patch if needed
+  ansible.builtin.command:
+    argv: [git, -C, '{{ radiance_root }}', apply, '{{ radiance_fleet_config | dirname }}/fleet-card-fallback.patch']
+  become_user: llama
+  when:
+    - not ansible_check_mode
+    - radiance_scheduler_status.rc != 0
+  changed_when: true
 
 - name: Configure Radiance with ROCm 10.1 and gfx1201
   ansible.builtin.command:
@@ -66,31 +95,13 @@
   ansible.builtin.command:
     argv: [cmake, --build, '{{ radiance_root }}/build-release', --parallel, '{{ radiance_build_jobs | string }}']
   become_user: llama
-  when: radiance_source.changed or not radiance_binary.stat.exists
-  changed_when: true
+  register: radiance_build
+  changed_when: "'no work to do' not in radiance_build.stdout"
 
-- name: Check artifacts that must be restored from backup or assembled
-  ansible.builtin.stat:
-    path: "{{ radiance_weights_dir }}/{{ item.name }}"
-    checksum_algorithm: sha256
-  become_user: llama
-  loop: "{{ radiance_model_artifacts | rejectattr('url', 'defined') | list }}"
-  loop_control:
-    label: "{{ item.name }}"
-  register: radiance_restored_models
-  when: not ansible_check_mode
-
-- name: Require the restored artifacts to match their published checksums
-  ansible.builtin.assert:
-    that:
-      - item.stat.checksum | default('') == item.item.sha256
-    fail_msg: >-
-      Restore the complete {{ item.item.name }} to {{ radiance_weights_dir }}
-      and make it readable by llama. Expected SHA-256 {{ item.item.sha256 }}.
-  loop: "{{ radiance_restored_models.results }}"
-  loop_control:
-    label: "{{ item.item.name }}"
-  when: not ansible_check_mode
+- name: Drop the unused DeepSeek runtime plugin
+  ansible.builtin.file:
+    path: "{{ radiance_root }}/build-release/radiance_home/architectures/deepseek41.so"
+    state: absent
 
 - name: Download missing model artifacts or verify the restored copies
   ansible.builtin.get_url:
@@ -102,21 +113,18 @@
     group: llama
     mode: "0644"
     timeout: 120
-  loop: "{{ radiance_model_artifacts | selectattr('url', 'defined') | list }}"
+  loop: "{{ radiance_model_artifacts }}"
   loop_control:
     label: "{{ item.name }}"
   when: not ansible_check_mode
 
-- name: Install the Radiance fleet and shared Qwen chat template
+- name: Install the Radiance fleet
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../radiance/{{ item.name }}"
-    dest: "{{ item.dest }}"
+    src: "{{ playbook_dir }}/../radiance/fleet.yaml"
+    dest: "{{ radiance_fleet_config }}"
     owner: llama
     group: llama
     mode: "0640"
-  loop:
-    - {name: fleet.yaml, dest: '{{ radiance_fleet_config }}'}
-    - {name: qwen3.8-flash-next.jinja, dest: /home/llama/config/chat-templates/qwen3.8-flash-next.jinja}
 
 - name: Validate the Radiance fleet configuration before starting the service
   ansible.builtin.command:
@@ -148,13 +156,14 @@
 - name: Discover existing services before disabling alternate inference servers
   ansible.builtin.service_facts:
 
-- name: Keep alternate inference servers disabled
+- name: Keep alternate frontends and inference servers disabled
   ansible.builtin.systemd_service:
     name: "{{ item }}"
+    daemon_reload: true
     enabled: false
     state: stopped
-  loop: [llama-server.service, radiance-d1.service, clef-airy.service]
-  when: item in ansible_facts.services
+  loop: [librechat.service, llama-server.service, radiance-d1.service, clef-airy.service]
+  when: item == 'librechat.service' or item in ansible_facts.services
 
 - name: Enable and restart recovered services
   ansible.builtin.systemd_service:
@@ -164,11 +173,11 @@
     state: restarted
   loop:
     - r9700-tune.service
-    - librechat.service
+    - llama-gateway.service
     - web-search-mcp.service
     - web-search-valkey-snapshot.timer
-    - llama-gateway.service
     - radiance.service
+    - open-webui.service
 
 - name: Check local application and inference health
   ansible.builtin.uri:
@@ -184,7 +193,7 @@
   delay: 2
   when: not ansible_check_mode
 
-- name: Verify the authenticated gateway advertises the expected fleet
+- name: Verify the authenticated gateway advertises the current fleet
   ansible.builtin.uri:
     url: http://127.0.0.1:9331/v1/models
     headers:
@@ -196,8 +205,65 @@
     rigby_gateway_models.status == 200 and
     (rigby_gateway_models.json.data | rejectattr('id', 'equalto', 'default') |
      items2dict(key_name='id', value_name='tp')) ==
-    {'Inkling-2-Mini': 2, 'DeepSeek-V4.1-Flash': 4, 'Qwen3.8-Flash-Next': 4}
+    {'Inkling-2-Mini': 1, 'NoctQ-V4': 2}
   retries: 15
   delay: 2
   no_log: true
+  when: not ansible_check_mode
+
+- name: Verify both Radiance models warm up on their assigned GPUs
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9332/admin/fleet
+    headers:
+      Authorization: "Bearer {{ rigby_llama_secrets.LLAMA_API_KEY }}"
+    use_proxy: false
+    follow_redirects: none
+  register: rigby_fleet
+  until: >-
+    rigby_fleet.status == 200 and
+    (rigby_fleet.json.models | selectattr('state', 'equalto', 'resident') |
+     items2dict(key_name='id', value_name='cards')) ==
+    {'Inkling-2-Mini': [0], 'NoctQ-V4': [1, 2]}
+  retries: 30
+  delay: 2
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Verify Open WebUI can reach the private gateway without a bearer key
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - exec
+      - -T
+      - app
+      - python
+      - -c
+      - |
+        import asyncio, json, os, urllib.request
+        from open_webui.models.config import Config
+        from open_webui.utils.images.connections import IMAGE_CONNECTIONS_CONFIG_KEY
+
+        for name in ('OPENAI_API_KEY', 'IMAGES_OPENAI_API_KEY', 'IMAGES_EDIT_OPENAI_API_KEY'):
+            assert not os.environ.get(name)
+        base_url = os.environ['OPENAI_API_BASE_URL']
+        with urllib.request.urlopen(base_url + '/models', timeout=5) as response:
+            assert {'Inkling-2-Mini', 'NoctQ-V4'} <= {model['id'] for model in json.load(response)['data']}
+
+        async def check_saved_connections():
+            settings = await Config.get_many('openai.api_base_urls', 'openai.api_keys', IMAGE_CONNECTIONS_CONFIG_KEY)
+            urls = settings['openai.api_base_urls']
+            assert base_url in urls and not settings['openai.api_keys'][urls.index(base_url)]
+            assert any(
+                connection['url'] == base_url and not connection['key']
+                and 'NoctQ-V4' in connection['config']['model_ids']
+                and connection['config']['capabilities'].get('image_generation')
+                and connection['config']['capabilities'].get('image_edit')
+                for connection in settings[IMAGE_CONNECTIONS_CONFIG_KEY]
+            ), 'The restored Open WebUI image settings must use the private Rigby gateway'
+
+        asyncio.run(check_saved_connections())
+    chdir: "{{ open_webui_root }}"
+  become_user: openwebui
+  changed_when: false
   when: not ansible_check_mode

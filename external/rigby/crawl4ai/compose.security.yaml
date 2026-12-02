@@ -5,5 +5,5 @@ services:
     environment:
       CRAWL4AI_ALLOW_INSECURE_TLS: "false"
   mcp-auth:
-    image: nginx@sha256:47928bf67eb62a1863cb08d9ecb52d3e704304ba614eaee17884204677702951
+    image: nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
     pull_policy: never

@@ -1,5 +1,5 @@
 [Unit]
-Description=LibreChat frontend
+Description=LibreChat frontend (Radiance experiment)
 After=network-online.target docker.service
 Wants=network-online.target
 Requires=docker.service
