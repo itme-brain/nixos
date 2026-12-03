@@ -193,6 +193,18 @@
   delay: 2
   when: not ansible_check_mode
 
+- name: Restore the saved Open WebUI settings and Inkling override
+  ansible.builtin.command:
+    argv: [docker, compose, exec, -T, -e, OPEN_WEBUI_RECOVERY_SETTINGS, app, python, '-']
+    chdir: "{{ open_webui_root }}"
+    stdin: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../open-webui/restore-settings.py') }}"
+  environment:
+    OPEN_WEBUI_RECOVERY_SETTINGS: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../open-webui/settings.json') | from_json | to_json }}"
+  become_user: openwebui
+  register: open_webui_restored
+  changed_when: "'Open WebUI settings changed: 0' not in open_webui_restored.stdout_lines"
+  when: not ansible_check_mode
+
 - name: Verify the authenticated gateway advertises the current fleet
   ansible.builtin.uri:
     url: http://127.0.0.1:9331/v1/models
@@ -205,13 +217,13 @@
     rigby_gateway_models.status == 200 and
     (rigby_gateway_models.json.data | rejectattr('id', 'equalto', 'default') |
      items2dict(key_name='id', value_name='tp')) ==
-    {'Inkling-2-Mini': 1, 'NoctQ-V4': 2}
+    {'Inkling-2-Mini': 1, 'NoctQ-V4': 2, 'MiniMax-H3': 2}
   retries: 15
   delay: 2
   no_log: true
   when: not ansible_check_mode
 
-- name: Verify both Radiance models warm up on their assigned GPUs
+- name: Verify Inkling is pinned and media share an exclusive group
   ansible.builtin.uri:
     url: http://127.0.0.1:9332/admin/fleet
     headers:
@@ -221,9 +233,12 @@
   register: rigby_fleet
   until: >-
     rigby_fleet.status == 200 and
-    (rigby_fleet.json.models | selectattr('state', 'equalto', 'resident') |
-     items2dict(key_name='id', value_name='cards')) ==
-    {'Inkling-2-Mini': [0], 'NoctQ-V4': [1, 2]}
+    (rigby_fleet.json.models | selectattr('id', 'equalto', 'Inkling-2-Mini') |
+     selectattr('state', 'equalto', 'resident') | selectattr('pinned', 'equalto', true) |
+     map(attribute='cards') | list) == [[0]] and
+    (rigby_fleet.json.groups | selectattr('name', 'equalto', 'media') |
+     selectattr('kind', 'equalto', 'exclusive') | map(attribute='members') | list) ==
+    [['NoctQ-V4', 'MiniMax-H3']]
   retries: 30
   delay: 2
   no_log: true
@@ -243,15 +258,19 @@
         import asyncio, json, os, urllib.request
         from open_webui.models.config import Config
         from open_webui.utils.images.connections import IMAGE_CONNECTIONS_CONFIG_KEY
+        from open_webui.utils.videos.connections import VIDEO_CONNECTIONS_CONFIG_KEY
 
         for name in ('OPENAI_API_KEY', 'IMAGES_OPENAI_API_KEY', 'IMAGES_EDIT_OPENAI_API_KEY'):
             assert not os.environ.get(name)
         base_url = os.environ['OPENAI_API_BASE_URL']
         with urllib.request.urlopen(base_url + '/models', timeout=5) as response:
-            assert {'Inkling-2-Mini', 'NoctQ-V4'} <= {model['id'] for model in json.load(response)['data']}
+            assert {'Inkling-2-Mini', 'NoctQ-V4', 'MiniMax-H3'} <= {model['id'] for model in json.load(response)['data']}
 
         async def check_saved_connections():
-            settings = await Config.get_many('openai.api_base_urls', 'openai.api_keys', IMAGE_CONNECTIONS_CONFIG_KEY)
+            settings = await Config.get_many(
+                'openai.api_base_urls', 'openai.api_keys', IMAGE_CONNECTIONS_CONFIG_KEY,
+                'video_generation.enable', 'video_generation.default_model', VIDEO_CONNECTIONS_CONFIG_KEY,
+            )
             urls = settings['openai.api_base_urls']
             assert base_url in urls and not settings['openai.api_keys'][urls.index(base_url)]
             assert any(
@@ -261,6 +280,14 @@
                 and connection['config']['capabilities'].get('image_edit')
                 for connection in settings[IMAGE_CONNECTIONS_CONFIG_KEY]
             ), 'The restored Open WebUI image settings must use the private Rigby gateway'
+            assert settings['video_generation.enable'] and any(
+                connection['url'] == base_url and not connection['key']
+                and connection['config']['auth_type'] == 'none'
+                and connection['config']['enable']
+                and 'MiniMax-H3' in connection['config']['model_ids']
+                and settings['video_generation.default_model'] == f"{connection['id']}:MiniMax-H3"
+                for connection in settings[VIDEO_CONNECTIONS_CONFIG_KEY]
+            ), 'The restored Open WebUI video settings must use MiniMax on the private Rigby gateway'
 
         asyncio.run(check_saved_connections())
     chdir: "{{ open_webui_root }}"

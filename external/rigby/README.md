@@ -15,9 +15,10 @@ with Rigby on 2026-12-02.
 - Radiance 2.3.0, built with ROCm clang and FFmpeg under
   `/home/llama/servers/radiance/src` with Rigby's card-scoped scheduler fix.
   Inkling 2 Mini is pinned at TP1 on GPU 0 with a 1,024,000-token context.
-  NoctQ-V4 warms up at TP2 on GPUs 1 and 2 with a reserved conditioning cache.
+  NoctQ-V4 and MiniMax-H3 share GPUs 1 and 2 at TP2 in an exclusive group.
+  MiniMax's encoder weights stay in RAM, and the model can park between jobs.
 - Open WebUI is the default frontend at `ai.ramos.codes`, with Authentik
-  OIDC, Inkling chat, and NoctQ generation and editing. LibreChat and MongoDB
+  OIDC, Inkling chat, NoctQ images, and MiniMax video. LibreChat and MongoDB
   are available through `librechat.service` as the alternate frontend.
 - Web-search MCP, its CPU LFM sidecar, SearXNG, Crawl4AI, Valkey, and the
   five-minute Valkey snapshot timer.
@@ -66,10 +67,10 @@ fresh sessions.
    ```
 
 The playbook installs the kernel and driver, reboots if those settings change,
-and builds the application images and Radiance. It verifies the model artifacts,
-downloads Inkling and NoctQ as needed, starts Open WebUI, and verifies the
-authenticated fleet and private gateway. The two model files occupy about
-31 GiB, plus space for builds, container images, and staged restore files.
+and builds the application images and Radiance. It downloads Inkling, NoctQ,
+and MiniMax as needed, starts Open WebUI, restores its settings, and verifies
+the authenticated fleet and private gateway. The model files occupy about
+94 GiB, plus space for builds, container images, and staged restore files.
 Static networking is applied last and may move the SSH endpoint to
 `192.168.0.23`.
 
@@ -83,6 +84,13 @@ directory. The default reboot behavior is controlled by
 To switch to LibreChat, disable and stop `open-webui.service`, then enable and
 start `librechat.service`. Reverse those steps to switch back. Both use the
 same public URL.
+
+The playbook applies [Open WebUI settings](open-webui/settings.json) to new and
+restored databases. The snapshot includes the private image and video
+connections, the Inkling system prompt, and its default chat features. It
+uses the non-secret settings from the admin JSON export and the saved Inkling
+model configuration. Update the snapshot when changing those settings in
+the UI. Keep the full admin export private, as it can contain credentials.
 
 ## GPU hang diagnostics
 
@@ -122,10 +130,9 @@ application ownership. Only restore archives you created and trust.
 
 ## Model artifacts
 
-The playbook downloads the pinned Inkling and NoctQ `.rad` files into the
-`text/` and `image/` directories under `/home/llama/models/radiance`. Existing
-copies are checked against their SHA-256 checksums. Other weights, including
-the inactive MiniMax video weights, can be restored separately from backup.
+The playbook downloads the pinned Inkling, NoctQ and MiniMax `.rad` files into
+`text/`, `image/` and `video/` under `/home/llama/models/radiance`. It checks
+existing copies against their SHA-256 checksums.
 
 Search caches and the CPU sidecar's model volume can be recreated automatically.
 

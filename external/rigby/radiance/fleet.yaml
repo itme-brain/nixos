@@ -9,7 +9,12 @@ memory:
 
 scheduler:
   warm-up: true
-  load-timeout: 300s
+  load-timeout: 30m
+  drain-timeout: 20m
+
+groups:
+  media:
+    exclusive: [NoctQ-V4, MiniMax-H3]
 
 models:
   Inkling-2-Mini:
@@ -33,3 +38,11 @@ models:
     model: /home/llama/models/radiance/image/noctq-v4-uncensored-iq8r.rad
     cards: [1, 2]
     tp: 2
+
+  MiniMax-H3:
+    max-num-seqs: 1
+    model: /home/llama/models/radiance/video/minimax-h3-i8.rad
+    cards: [1, 2]
+    tp: 2
+    vision-tower-placement: ram
+    park: { ram: required, restore: full }

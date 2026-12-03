@@ -1,0 +1,168 @@
+{
+  "config": {
+    "chat.context_compaction.token_cap": 80000,
+    "chat.tool_call_labels.enable": false,
+    "chat.tool_permissions.enable": false,
+    "chat.tool_search.enable": false,
+    "code_interpreter.enable": true,
+    "code_interpreter.engine": "pyodide",
+    "image_generation.default_model": "5b404a0a-04a1-4ba3-a257-8b6a76cf5101:NoctQ-V4",
+    "image_generation.enable": true,
+    "image_generation.prompt.enable": true,
+    "images.connections": [
+      {
+        "config": {
+          "access_grants": [
+            {
+              "permission": "read",
+              "principal_id": "*",
+              "principal_type": "user"
+            }
+          ],
+          "api_version": "",
+          "auth_type": "bearer",
+          "capabilities": {
+            "image_edit": true,
+            "image_generation": true
+          },
+          "edit_nodes": [],
+          "edit_size": "",
+          "edit_workflow": "",
+          "enable": true,
+          "endpoint_method": "",
+          "headers": {},
+          "model_ids": [
+            "NoctQ-V4"
+          ],
+          "nodes": [],
+          "params": {},
+          "size": "1024x1024",
+          "steps": 50,
+          "workflow": ""
+        },
+        "id": "5b404a0a-04a1-4ba3-a257-8b6a76cf5101",
+        "key": "",
+        "name": "OpenAI",
+        "type": "openai",
+        "url": "http://172.31.254.1:9333/v1"
+      }
+    ],
+    "images.edit.default_model": "5b404a0a-04a1-4ba3-a257-8b6a76cf5101:NoctQ-V4",
+    "images.edit.enable": true,
+    "models.default_metadata": {
+      "builtinTools": {
+        "automations": false,
+        "calendar": false,
+        "knowledge": false,
+        "memory": false,
+        "notes": false,
+        "visualizations": true
+      },
+      "capabilities": {
+        "builtin_tools": true,
+        "citations": true,
+        "code_interpreter": true,
+        "file_upload": true,
+        "image_generation": true,
+        "memory": true,
+        "status_updates": true,
+        "terminal": true,
+        "video_generation": true,
+        "vision": true,
+        "web_search": true
+      }
+    },
+    "models.default_params": {
+      "custom_params": {}
+    },
+    "openai.api_base_urls": [
+      "http://172.31.254.1:9333/v1"
+    ],
+    "openai.api_configs": {
+      "0": {
+        "model_ids": [
+          "Inkling-2-Mini"
+        ]
+      }
+    },
+    "task.autocomplete.enable": false,
+    "task.follow_up.enable": false,
+    "task.tags.enable": true,
+    "task.title.enable": true,
+    "ui.default_models": "Inkling-2-Mini",
+    "ui.default_pinned_models": "Inkling-2-Mini",
+    "ui.model_order_list": [],
+    "ui.prompt_suggestions": [],
+    "ui.prompt_suggestions_i18n": {},
+    "ui.visibility": {},
+    "video_generation.default_model": "rigby-radiance-video:MiniMax-H3",
+    "video_generation.enable": true,
+    "videos.connections": [
+      {
+        "config": {
+          "access_grants": [],
+          "api_version": "",
+          "auth_type": "none",
+          "enable": true,
+          "fps": null,
+          "headers": {},
+          "model_ids": [
+            "MiniMax-H3"
+          ],
+          "nodes": [],
+          "params": {
+            "latent_upscale": 2
+          },
+          "provider": "",
+          "seconds": 5,
+          "size": "768x448",
+          "workflow": ""
+        },
+        "id": "rigby-radiance-video",
+        "key": "",
+        "name": "Radiance (Rigby)",
+        "type": "openai",
+        "url": "http://172.31.254.1:9333/v1"
+      }
+    ]
+  },
+  "models": [
+    {
+      "base_model_id": null,
+      "id": "Inkling-2-Mini",
+      "is_active": true,
+      "meta": {
+        "builtinTools": {
+          "automations": false,
+          "calendar": false,
+          "knowledge": false,
+          "memory": false,
+          "notes": false,
+          "visualizations": true
+        },
+        "capabilities": {
+          "builtin_tools": true,
+          "citations": true,
+          "code_interpreter": true,
+          "file_upload": true,
+          "image_generation": true,
+          "memory": true,
+          "status_updates": true,
+          "terminal": true,
+          "video_generation": true,
+          "vision": true,
+          "web_search": true
+        },
+        "defaultFeatureIds": [
+          "image_generation",
+          "video_generation"
+        ],
+        "description": null
+      },
+      "name": "Inkling-2-Mini",
+      "params": {
+        "system": "For video requests, call generate_video directly. Omit size and seconds unless the user specifies them."
+      }
+    }
+  ]
+}
