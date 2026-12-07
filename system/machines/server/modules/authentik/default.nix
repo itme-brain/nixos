@@ -146,7 +146,7 @@ in {
 
   services.nginx.virtualHosts."ai.ramos.codes".extraConfig = lib.mkIf config.modules.system.authentik.protectAI securityHeaders;
   services.nginx.virtualHosts."ai.ramos.codes".locations = lib.mkIf config.modules.system.authentik.protectAI {
-    # LibreChat owns its OIDC login and session renewal. A second browser
+    # Open WebUI owns its OIDC login and session renewal. A second browser
     # session here redirects chat API calls when the proxy token expires.
     "/".extraConfig = browserProxyHeaders + ''
       proxy_read_timeout 3600s;

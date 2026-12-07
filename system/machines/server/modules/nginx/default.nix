@@ -127,7 +127,7 @@ in
         useACMEHost = domain;
         forceSSL = true;
 
-        # LibreChat authenticates browser/API sessions through its native OIDC
+        # Open WebUI authenticates browser/API sessions through its native OIDC
         # integration. Inference routes use the gateway's Bearer API key.
         locations."/" = {
           proxyPass = "http://192.168.0.23:9331";
@@ -155,15 +155,6 @@ in
           '';
         };
 
-        # MCP servers (same-origin with the web UI to avoid CORS)
-        locations."= /mcp/trawlr" = {
-          proxyPass = "http://192.168.0.23:8002/mcp";
-          proxyWebsockets = true;
-          extraConfig = apiKeyAuth + ''
-            proxy_read_timeout 300s;
-            proxy_send_timeout 300s;
-          '';
-        };
       };
 
       virtualHosts."comfy.${domain}" = {

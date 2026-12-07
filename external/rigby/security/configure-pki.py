@@ -11,7 +11,6 @@ import shutil
 import subprocess
 
 from cryptography import x509
-import yaml
 
 BLOCKED = {
     "AAA Certificate Services", "emSign ECC Root CA - G3",
@@ -64,61 +63,6 @@ def filtered(data):
     if not kept:
         raise ValueError("Refusing to install an empty CA bundle")
     return b"".join(kept), removed
-
-
-class TaggedSequence(list):
-    def __init__(self, values, tag):
-        super().__init__(values)
-        self.tag = tag
-
-
-class Loader(yaml.SafeLoader):
-    pass
-
-
-class Dumper(yaml.SafeDumper):
-    pass
-
-
-for tag in ("!override", "!reset"):
-    Loader.add_constructor(
-        tag, lambda loader, node: TaggedSequence(loader.construct_sequence(node), node.tag)
-    )
-Dumper.add_representer(
-    TaggedSequence, lambda dumper, value: dumper.represent_sequence(value.tag, value)
-)
-
-
-def secure_service(service, bundles=(), node=False):
-    volumes = service.setdefault("volumes", [])
-    destinations = {"/etc/ssl/certs", *bundles}
-    volumes[:] = [
-        v for v in volumes
-        if (v.split(":")[1] if isinstance(v, str) else v.get("target")) not in destinations
-    ]
-    volumes.append(f"{CERTS}:/etc/ssl/certs:ro")
-    volumes.extend(f"{CERTS}/ca-certificates.crt:{p}:ro" for p in bundles)
-    env = service.setdefault("environment", {})
-    if isinstance(env, list):
-        env = dict(item.split("=", 1) for item in env if "=" in item)
-        service["environment"] = env
-    env.update(ENVIRONMENT)
-    if node:
-        options = env.get("NODE_OPTIONS", "").split()
-        options = [o for o in options if o not in ("--use-bundled-ca", "--use-system-ca")]
-        if "--use-openssl-ca" not in options:
-            options.append("--use-openssl-ca")
-        env["NODE_OPTIONS"] = " ".join(options)
-
-
-def compose(path, services):
-    path = Path(path)
-    doc = yaml.load(path.read_text(), Loader=Loader) if path.exists() else {"services": {}}
-    for name, (bundles, node) in services.items():
-        if name == "trawlr-auth" and name not in doc.get("services", {}):
-            continue
-        secure_service(doc.setdefault("services", {}).setdefault(name, {}), bundles, node)
-    write(path, yaml.dump(doc, Dumper=Dumper, sort_keys=False))
 
 
 def secure_unit(name, bundles=()):
@@ -184,19 +128,6 @@ def main():
                     path.write_bytes(clean)
                     repaired += 1
 
-    py = "/usr/local/lib/python3.12/site-packages"
-    python_bundles = [f"{py}/certifi/cacert.pem", f"{py}/pip/_vendor/certifi/cacert.pem"]
-    compose("/home/llama/trawlr/docker-compose.override.yml", {
-        "trawlr": (python_bundles, False),
-        "trawlr-canary": (python_bundles, False),
-        "crawl4ai": (python_bundles, True),
-        "searxng": (["/usr/local/searxng/.venv/lib/python3.14/site-packages/certifi/cacert.pem"], False),
-        "trawlr-auth": ([], False), "valkey": ([], False),
-    })
-    if Path("/home/librechat/LibreChat/compose.radiance.yaml").exists():
-        compose("/home/librechat/LibreChat/compose.radiance.yaml", {
-            "api": ([], True), "mongodb": ([], False),
-        })
     secure_unit("clef-airy", ["/app/vendor/nativephp/php-bin/cacert.pem"])
     secure_unit("llama-gateway")
     shell_env = {**ENVIRONMENT, "NODE_OPTIONS": "--use-openssl-ca"}

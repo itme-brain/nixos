@@ -9,8 +9,10 @@ rigby_dns: [192.168.0.1, 1.1.1.1]
 rigby_reboot_after_kernel_install: true
 rigby_llama_sops: "{{ playbook_dir }}/../../../secrets/system/llama.yaml"
 rigby_authentik_sops: "{{ playbook_dir }}/../../../secrets/system/authentik.env"
+rigby_search_sops: "{{ playbook_dir }}/../../../secrets/system/rigby.yaml"
+rigby_open_webui_config_sops: "{{ playbook_dir }}/../../../secrets/system/rigby-openwebui-config.json"
 # Optional tar archive already staged on the target. Paths inside it are relative
-# to /, e.g. home/librechat/LibreChat/data-node/. Restore only while containers stop.
+# to /, e.g. var/lib/openwebui/data/.
 rigby_data_archive: ""
 rigby_kernel_packages:
   - linux-generic
@@ -75,18 +77,5 @@ radiance_model_artifacts:
   - name: video/fasth3-8-step-v2-i8.rad
     url: https://huggingface.co/StillDeadcode/fasth3-8-step-v2-i8/resolve/3a4a9fb457092ab53587fcca4a859dae6b26d099/fasth3-8-step-v2-i8.rad
     sha256: 07656bcdfc8db9b3ec32df5d4ecb2e5ccc2748acb9f4ef0541d86f2721ea1301
-trawlr_root: /home/llama/trawlr
-trawlr_revision: 3e80d4221f79173359ddcb0dc4c179aaddad3edc
-trawlr_repo: https://github.com/itme-brain/trawlr
-trawlr_search_timezone: America/New_York
-trawlr_rss_feeds:
-  - https://www.france24.com/en/rss
-  - https://feeds.npr.org/1001/rss.xml
-  - https://feeds.skynews.com/feeds/rss/world.xml
-  - https://abcnews.com/abcnews/topstories
-  - https://feeds.bbci.co.uk/news/world/rss.xml
-librechat_root: /home/librechat/LibreChat
-librechat_revision: e8f3be08623663d4ad7f7241e693c94469b63bb0
-librechat_repo: https://github.com/danny-avila/LibreChat.git
-open_webui_root: /home/openwebui/OpenWebUI
+open_webui_root: /var/lib/openwebui
 rigby_nginx_image: nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3

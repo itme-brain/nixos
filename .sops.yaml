@@ -23,6 +23,11 @@ creation_rules:
       - age:
           - *desktop
           - *server
+  # Rigby recovery runs from the desktop controller.
+  - path_regex: secrets/system/(rigby\.yaml|rigby-openwebui-config\.json)$
+    key_groups:
+      - age:
+          - *desktop
   # Server secrets (cameras)
   - path_regex: secrets/system/cameras\.yaml$ # RTSP Feed
     key_groups:

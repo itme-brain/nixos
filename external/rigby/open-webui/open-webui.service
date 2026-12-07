@@ -3,13 +3,12 @@ Description=Open WebUI frontend
 After=network-online.target docker.service
 Wants=network-online.target
 Requires=docker.service
-Conflicts=librechat.service
 
 [Service]
 Type=simple
 User=openwebui
 Group=openwebui
-WorkingDirectory=/home/openwebui/OpenWebUI
+WorkingDirectory=/var/lib/openwebui
 ExecStart=/usr/bin/docker compose up --no-build --pull never --remove-orphans
 ExecStop=/usr/bin/docker compose stop
 Restart=on-failure

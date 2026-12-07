@@ -37,12 +37,56 @@
       check_mode: false
       no_log: true
 
-    - name: Keep shared credentials in memory
+    - name: Read the Rigby search credentials on the controller
+      ansible.builtin.command:
+        argv: [sudo, -n, sops, decrypt, --output-type, json, '{{ rigby_search_sops }}']
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
+      register: rigby_search_decrypted
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Decrypt the Open WebUI configuration file on the controller
+      ansible.builtin.command:
+        argv: [sudo, -n, sops, decrypt, --input-type, binary, --output-type, binary, '{{ rigby_open_webui_config_sops }}']
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
+      register: rigby_open_webui_config_decrypted
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Keep recovery credentials and Open WebUI configuration in memory
       ansible.builtin.set_fact:
         rigby_llama_secrets: "{{ rigby_llama_decrypted.stdout | from_json }}"
         rigby_auth_secrets: "{{ rigby_auth_decrypted.stdout | from_json }}"
+        rigby_search_secrets: "{{ rigby_search_decrypted.stdout | from_json }}"
+        rigby_open_webui_config: "{{ rigby_open_webui_config_decrypted.stdout | from_json }}"
         cacheable: false
       no_log: true
+
+    - name: Check the configured search credentials
+      ansible.builtin.set_fact:
+        rigby_search_credentials_ready: >-
+          {{
+            (rigby_search_secrets.BRAVE_SEARCH_API_KEY | default('') is match('^[A-Za-z0-9._~+/-]+=*\Z'))
+            and rigby_search_secrets.BRAVE_SEARCH_API_KEY != 'REPLACE_WITH_BRAVE_API_KEY'
+            and (rigby_search_secrets.FIRECRAWL_LOCAL_TOKEN | default('') is match('^[A-Za-z0-9._~+/-]+=*\Z'))
+            and rigby_search_secrets.FIRECRAWL_LOCAL_TOKEN != 'REPLACE_WITH_FIRECRAWL_LOCAL_TOKEN'
+          }}
+      no_log: true
+
+    - name: Require Rigby search credentials and an Open WebUI configuration before recovery
+      ansible.builtin.assert:
+        that:
+          - rigby_search_credentials_ready
+          - rigby_open_webui_config is mapping
+        fail_msg: Set BRAVE_SEARCH_API_KEY and FIRECRAWL_LOCAL_TOKEN in secrets/system/rigby.yaml using SOPS and verify the Open WebUI configuration file.
 
   tasks:
     - name: Configure Ubuntu, AMD, Docker and host users

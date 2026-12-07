@@ -19,7 +19,7 @@ services:
       rigby-ai:
         ipv4_address: 172.31.254.2
     env_file:
-      - path: ./secrets.env
+      - path: /etc/openwebui/secrets.env
         format: raw
     environment:
       WEBUI_URL: https://ai.ramos.codes

@@ -156,14 +156,14 @@
 - name: Discover existing services before disabling inactive applications
   ansible.builtin.service_facts:
 
-- name: Keep alternate frontends, inference servers and the former Movie worker disabled
+- name: Keep retired applications disabled
   ansible.builtin.systemd_service:
     name: "{{ item }}"
     daemon_reload: true
     enabled: false
     state: stopped
-  loop: [librechat.service, llama-server.service, radiance-d1.service, clef-airy.service, rigby-movie.service]
-  when: item == 'librechat.service' or item in ansible_facts.services
+  loop: [trawlr-valkey-snapshot.timer, trawlr.service, llama-server.service, rigby-movie.service]
+  when: item in ansible_facts.services
 
 - name: Enable and restart recovered services
   ansible.builtin.systemd_service:
@@ -175,10 +175,10 @@
     - r9700-tune.service
     - llama-gateway.service
     - brave-mcp.service
-    - trawlr.service
-    - trawlr-valkey-snapshot.timer
     - radiance.service
     - open-webui.service
+    - firecrawl.service
+    - clef-airy.service
 
 - name: Check local application and inference health
   ansible.builtin.uri:
@@ -186,7 +186,6 @@
     use_proxy: false
   loop:
     - http://127.0.0.1:3080/health
-    - http://127.0.0.1:8006/ready
     - http://127.0.0.1:9332/health
   register: rigby_health
   until: rigby_health.status == 200
@@ -196,14 +195,30 @@
 
 - name: Restore the saved Open WebUI settings and Qwen4 override
   ansible.builtin.command:
-    argv: [docker, compose, exec, -T, -e, OPEN_WEBUI_RECOVERY_SETTINGS, app, python, '-']
+    argv:
+      - docker
+      - compose
+      - exec
+      - -T
+      - app
+      - python
+      - -c
+      - "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../open-webui/restore-settings.py') }}"
     chdir: "{{ open_webui_root }}"
-    stdin: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../open-webui/restore-settings.py') }}"
-  environment:
-    OPEN_WEBUI_RECOVERY_SETTINGS: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../open-webui/settings.json') | from_json | to_json }}"
+    stdin: >-
+      {{
+        {
+          'config': rigby_open_webui_config | combine({
+            'web.search.brave_search_api_key': rigby_search_secrets.BRAVE_SEARCH_API_KEY,
+            'web.loader.firecrawl_api_key': rigby_search_secrets.FIRECRAWL_LOCAL_TOKEN,
+          }),
+          'models': lookup('ansible.builtin.file', playbook_dir ~ '/../open-webui/models.json') | from_json,
+        } | to_json
+      }}
   become_user: openwebui
   register: open_webui_restored
   changed_when: "'Open WebUI settings changed: 0' not in open_webui_restored.stdout_lines"
+  no_log: true
   when: not ansible_check_mode
 
 - name: Verify the authenticated gateway advertises the current fleet
@@ -218,7 +233,7 @@
     rigby_gateway_models.status == 200 and
     (rigby_gateway_models.json.data | rejectattr('id', 'equalto', 'default') |
      items2dict(key_name='id', value_name='tp')) ==
-    {'Qwen4-35B-A3B': 1, 'NoctQ-V4': 2, 'FastH3': 2, 'MiniMax-H3': 2}
+    {'Qwen4-35B-A3B': 1, 'NoctQ-V4': 2, 'FastH3': 2, 'MiniMax-H3': 2, 'd1-3b': 1, 'd1': 1}
   retries: 15
   delay: 2
   no_log: true

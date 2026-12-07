@@ -1,0 +1,73 @@
+[
+  {
+    "id": "Qwen4-35B-A3B",
+    "base_model_id": null,
+    "is_active": true,
+    "name": "Qwen4-35B-A3B",
+    "meta": {
+      "builtinTools": {
+        "visualizations": true,
+        "knowledge": false,
+        "calendar": false,
+        "memory": false,
+        "notes": false,
+        "automations": false
+      },
+      "capabilities": {
+        "vision": true,
+        "file_upload": true,
+        "web_search": true,
+        "image_generation": true,
+        "video_generation": true,
+        "code_interpreter": true,
+        "terminal": true,
+        "citations": true,
+        "status_updates": true,
+        "memory": true,
+        "builtin_tools": true
+      },
+      "defaultFeatureIds": [
+        "image_generation",
+        "video_generation"
+      ],
+      "description": null,
+      "toolIds": [],
+      "filterIds": []
+    },
+    "params": {
+      "system": "For video requests, call generate_video directly. Omit size and seconds unless requested. If you supply a size, both dimensions must be multiples of 32.",
+      "model_controls": {
+        "reasoning": {
+          "label": "Reasoning",
+          "default": "high",
+          "options": {
+            "off": {
+              "label": "Off",
+              "params": {
+                "reasoning_effort": "none"
+              }
+            },
+            "low": {
+              "label": "Low",
+              "params": {
+                "reasoning_effort": "low"
+              }
+            },
+            "high": {
+              "label": "High",
+              "params": {
+                "reasoning_effort": "high"
+              }
+            },
+            "xhigh": {
+              "label": "XHigh",
+              "params": {
+                "reasoning_effort": "xhigh"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+]

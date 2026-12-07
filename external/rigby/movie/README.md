@@ -23,5 +23,5 @@ published cuts independently.
 
 The worker lives in `/opt/rigby-movie` and is managed by
 `rigby-movie.service`. Its queue and editable assets are in
-`/home/openwebui/OpenWebUI/data/movie-projects`. Rigby recovery disables the worker.
+`/var/lib/openwebui/data/movie-projects`. Rigby recovery disables the worker.
 Use `sudo docker logs rigby-movie-worker-1` to see worker activity when enabled.

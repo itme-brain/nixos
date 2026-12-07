@@ -25,4 +25,4 @@ services:
     entrypoint: [python, /opt/rigby-movie/worker.py]
     volumes:
       - .:/opt/rigby-movie:ro
-      - ${OPENWEBUI_DATA_DIR:-/home/openwebui/OpenWebUI/data}:/app/backend/data
+      - ${OPENWEBUI_DATA_DIR:-/var/lib/openwebui/data}:/app/backend/data

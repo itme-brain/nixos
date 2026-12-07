@@ -1,6 +1,6 @@
 import asyncio
 import json
-import os
+import sys
 
 from sqlalchemy import select
 
@@ -42,4 +42,4 @@ async def restore(snapshot):
 
 
 if __name__ == "__main__":
-    asyncio.run(restore(json.loads(os.environ["OPEN_WEBUI_RECOVERY_SETTINGS"])))
+    asyncio.run(restore(json.load(sys.stdin)))

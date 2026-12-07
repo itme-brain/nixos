@@ -1,0 +1,20 @@
+[Unit]
+Description=Firecrawl Local and MCP
+Requires=docker.service
+Wants=open-webui.service
+After=docker.service open-webui.service
+ConditionFileNotEmpty=/etc/web-search/firecrawl.env
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=web-search
+Group=web-search
+WorkingDirectory=/var/lib/web-search/firecrawl
+ExecStart=/usr/bin/docker compose --env-file /etc/web-search/firecrawl.env up -d --no-build --wait --wait-timeout 60
+ExecStop=/usr/bin/docker compose --env-file /etc/web-search/firecrawl.env stop
+TimeoutStartSec=120
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

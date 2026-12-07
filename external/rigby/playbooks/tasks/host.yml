@@ -112,8 +112,8 @@
     gid: "{{ item.id }}"
   loop:
     - {name: llama, id: 1003}
-    - {name: librechat, id: 1004}
     - {name: openwebui, id: 1005}
+    - {name: web-search, id: 1006}
 
 - name: Create application users with existing IDs
   ansible.builtin.user:
@@ -122,12 +122,13 @@
     group: "{{ item.name }}"
     groups: "{{ item.groups }}"
     append: true
-    create_home: true
-    shell: /bin/bash
+    home: "{{ item.home | default(omit) }}"
+    create_home: "{{ item.create_home | default(true) }}"
+    shell: "{{ item.shell | default('/bin/bash') }}"
   loop:
     - {name: llama, id: 1003, groups: 'render,video,docker'}
-    - {name: librechat, id: 1004, groups: docker}
-    - {name: openwebui, id: 1005, groups: docker}
+    - {name: openwebui, id: 1005, groups: docker, home: '{{ open_webui_root }}', create_home: false, shell: /usr/sbin/nologin}
+    - {name: web-search, id: 1006, groups: docker, home: /var/lib/web-search, create_home: false, shell: /usr/sbin/nologin}
 
 - name: Retain operator access to Docker and GPUs
   ansible.builtin.user:

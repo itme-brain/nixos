@@ -1,0 +1,51 @@
+name: firecrawl
+
+services:
+  local:
+    build: ./image
+    image: firecrawl-local-rigby:0.1.1
+    user: "1006:1006"
+    init: true
+    restart: unless-stopped
+    command: ["serve", "--host", "0.0.0.0", "--allowed-host", "firecrawl-local"]
+    environment:
+      FIRECRAWL_CLOUD: "off"
+      FIRECRAWL_LOCAL_TOKEN: "${FIRECRAWL_LOCAL_TOKEN:?set the private Firecrawl token}"
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      ALL_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+      all_proxy: ""
+    cap_drop: ["ALL"]
+    cap_add: ["SYS_CHROOT"]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp:./chromium-seccomp.json
+    shm_size: 256m
+    ports: ["127.0.0.1:3002:3002"]
+    networks:
+      openwebui:
+        aliases: [firecrawl-local]
+
+  mcp:
+    image: ghcr.io/firecrawl/firecrawl-mcp-server@sha256:a4c7c20837a22375fdac51a32d08af33c29013b4d6347cc82617249bb28fd7ff
+    user: "1006:1006"
+    init: true
+    restart: unless-stopped
+    network_mode: host
+    entrypoint: ["node", "/app/dist/rigby.mjs"]
+    environment:
+      FIRECRAWL_API_URL: "http://127.0.0.1:3002"
+      FIRECRAWL_API_KEY: "${FIRECRAWL_LOCAL_TOKEN:?set the private Firecrawl token}"
+    volumes:
+      - ./mcp/mcp.mjs:/app/dist/rigby.mjs:ro
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    depends_on: [local]
+
+networks:
+  openwebui:
+    external: true
+    name: open-webui_default

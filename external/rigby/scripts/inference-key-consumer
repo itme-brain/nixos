@@ -38,7 +38,7 @@ read_keys() {
 verify_rigby() {
     if [[ $(read_rigby) != "$current" ||
           $(readlink -f /etc/radiance/api.env) != "$shared_env" ||
-          $(readlink -f /etc/trawlr/api-auth.conf) != /etc/rigby/nginx-api-auth.conf ||
+          ! -s /etc/rigby/nginx-api-auth.conf ||
           ! -x /usr/local/sbin/render-rigby-ai-auth ]]; then
         printf 'Rigby does not have the expected shared-key configuration.\n' >&2
         return 1
@@ -50,11 +50,8 @@ import urllib.error
 import urllib.request
 
 
-def request(url, key, body=None, expected=200):
-    headers = {"Authorization": f"Bearer {key}"}
-    if body:
-        headers.update({"Content-Type": "application/json", "Accept": "application/json, text/event-stream"})
-    req = urllib.request.Request(url, headers=headers, data=json.dumps(body).encode() if body else None)
+def request(url, key, expected=200):
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}"})
     try:
         with urllib.request.urlopen(req, timeout=5) as response:
             if response.status == expected:
@@ -71,26 +68,16 @@ current = os.environ["ROTATION_CURRENT"]
 previous = os.environ["ROTATION_PREVIOUS"]
 fleet_url = "http://127.0.0.1:9332/admin/fleet"
 api_url = "http://127.0.0.1:9331/v1/models"
-mcp_url = "http://127.0.0.1:8002/mcp"
-mcp_initialize = {
-    "jsonrpc": "2.0", "id": 1, "method": "initialize",
-    "params": {"protocolVersion": "2025-03-26", "capabilities": {},
-               "clientInfo": {"name": "inference-key-check", "version": "1"}},
-}
 assert isinstance(json.loads(request(fleet_url, current))["models"], list)
 assert isinstance(json.loads(request(api_url, current))["data"], list)
-assert b'"serverInfo"' in request(mcp_url, current, mcp_initialize)
 if previous:
     request(fleet_url, previous, expected=401)
     request(api_url, previous, expected=401)
-    request(mcp_url, previous, mcp_initialize, expected=401)
 PY
 
     # Verify the running frontend's keyless route after the gateway reload.
     if [[ $(docker inspect --format '{{.State.Running}}' open-webui-app-1 2>/dev/null) == true ]]; then
         docker exec open-webui-app-1 python -c 'import urllib.request; urllib.request.urlopen("http://172.31.254.1:9333/v1/models", timeout=5).close()'
-    elif [[ $(docker inspect --format '{{.State.Running}}' librechat-radiance-api-1 2>/dev/null) == true ]]; then
-        docker exec librechat-radiance-api-1 node -e 'fetch("http://172.31.254.1:9333/v1/models", {signal:AbortSignal.timeout(5000)}).then(r=>{if (!r.ok) process.exitCode=1}).catch(()=>{process.exitCode=1})'
     fi
 }
 
@@ -113,10 +100,6 @@ apply_rigby() {
 
     systemctl restart radiance
     systemctl restart llama-gateway
-    cd /home/llama/trawlr
-    runuser -u llama -- docker compose -f docker-compose.yml -f docker-compose.override.yml \
-        -f /home/llama/deployment/crawl4ai/compose.security.yaml \
-        up -d --no-deps --no-build --pull never --force-recreate trawlr-auth
 
     for _ in $(seq 1 60); do
         if verify_rigby >/dev/null 2>&1; then return 0; fi
@@ -156,7 +139,7 @@ verify_edge() {
 case "$1" in
   read-rigby) read_rigby ;;
   read-edge) read_edge ;;
-  verify-rigby) read_keys; verify_rigby; printf 'Rigby inference, private gateway and MCP verified.\n' ;;
+  verify-rigby) read_keys; verify_rigby; printf 'Rigby inference and private gateway verified.\n' ;;
   verify-edge) read_keys; verify_edge; printf 'NixOS gateway verified.\n' ;;
   apply-rigby) read_keys; apply_rigby ;;
   apply-desktop) apply_desktop ;;

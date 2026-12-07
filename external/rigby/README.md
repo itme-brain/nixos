@@ -18,44 +18,60 @@ with Rigby on 2026-12-06.
   NoctQ-V4 and FastH3 share GPUs 1 and 2 at TP2 in an exclusive group.
   FastH3 retains the `MiniMax-H3` API alias, keeps its encoder weights in RAM,
   and can park between jobs.
-- Open WebUI is the default frontend at `ai.ramos.codes`, with Authentik
+- Open WebUI is the frontend at `ai.ramos.codes`, with Authentik
   OIDC, Qwen4 chat, NoctQ images, and built-in FastH3 video generation.
-  LibreChat and MongoDB are available through the disabled `librechat.service`.
-- Trawlr with federated discovery, five publisher RSS feeds, Crawl4AI, Valkey,
-  and a five-minute Valkey snapshot timer. Calendar searches use America/New_York.
-- NGINX gateways for the frontend and inference on port 9331 and authenticated
-  MCP on port 8002. The private Docker bridge gives the two frontends access
-  on port 9333. The gateway supplies the upstream bearer key.
+- Brave MCP for search and Firecrawl Local and MCP for page retrieval.
+- The NGINX gateway serves the frontend, inference, and authenticated MCP on
+  port 9331. The private Docker bridge gives Open WebUI access on port 9333,
+  where the gateway supplies the upstream bearer key.
 - Host/container CA policy, Docker CE, application users, permissions,
   systemd startup, and static networking.
 
 The existing NixOS server at `192.168.0.154` supplies the public reverse proxy
 and Authentik. Its database, OIDC application, certificates and whitelist are
-separate from Rigby recovery. The existing OIDC provider allows
-`https://ai.ramos.codes/oauth/oidc/callback` for Open WebUI and
-`https://ai.ramos.codes/oauth/openid/callback` for LibreChat.
+separate from Rigby recovery. Open WebUI uses the existing Authentik OIDC
+provider with the `librechat` slug and the
+`https://ai.ramos.codes/oauth/oidc/callback` redirect URI.
 
 ## Secrets
 
 The controller reads the existing SOPS files with `sudo -n sops`:
 
 - `secrets/system/llama.yaml`: the shared inference and MCP API key.
-- `secrets/system/authentik.env`: `LIBRECHAT_OIDC_SECRET`.
+- `secrets/system/authentik.env` contains Open WebUI's OIDC client secret
+  under `LIBRECHAT_OIDC_SECRET`.
+- `secrets/system/rigby.yaml` contains `BRAVE_SEARCH_API_KEY` and
+  `FIRECRAWL_LOCAL_TOKEN`. From the repo root, edit it with
+  `sudo sops edit secrets/system/rigby.yaml` and replace the two placeholders.
+- `secrets/system/rigby-openwebui-config.json` contains the entire Open WebUI
+  JSON export encrypted as one SOPS payload. To replace it with a fresh
+  export, run this from the repo root.
+
+  ```sh
+  sops encrypt --input-type binary --output-type json \
+    --filename-override secrets/system/rigby-openwebui-config.json \
+    --output secrets/system/rigby-openwebui-config.json \
+    ~/Downloads/openwebui.config.json
+  ```
+
+  Recovery decrypts the export in memory and takes the active Brave and
+  Firecrawl credentials from `rigby.yaml`.
 
 Recovery renders the inference key into `/etc/rigby/ai.env`. The gateway
-generates the NGINX authentication include from that file at startup. Both
-frontends use the private gateway with no copy of the inference key. Use
+generates the NGINX authentication include from that file at startup.
+Open WebUI uses the private gateway without a copy of the inference key. Use
 `just rotate check` to verify the deployed key against SOPS.
 
-Frontend session keys and internal search tokens persist in owner-only
-`deployment/runtime-secrets.json` files under each service user's home directory.
-On the first run, recovery imports the session keys and Crawl4AI token from
-the existing env files where available.
+Open WebUI runs as `openwebui` from `/var/lib/openwebui`. Its OIDC credentials
+and active session key are in `/etc/openwebui/secrets.env`, readable by the
+`openwebui` group. Recovery preserves the session key in the root-only
+`/etc/openwebui/runtime-secrets.json`.
 
-The recovery playbook preserves `DATA_GOV_API_KEY` and `SEARCH_CONTACT` from
-`/home/llama/trawlr/.env`. On a fresh host, they can be set as
-`trawlr_data_gov_api_key` and `trawlr_search_contact` in a private Ansible
-variables file outside the repository. Both settings are optional.
+Brave MCP, Firecrawl Local, and Firecrawl MCP run as `web-search`. Their
+deployment files are under `/var/lib/web-search`. The Brave API key is stored
+in `/etc/web-search/brave-api-key`, and the Firecrawl token is stored in
+`/etc/web-search/firecrawl.env`. Recovery writes both files from SOPS with
+read access for the `web-search` group.
 
 ## Install and recover
 
@@ -86,15 +102,11 @@ can be passed through `ansible-playbook -e @recovery-overrides.yml` from this
 directory. The default reboot behavior is controlled by
 `rigby_reboot_after_kernel_install`.
 
-To switch to LibreChat, disable and stop `open-webui.service`, then enable and
-start `librechat.service`. Reverse those steps to switch back. Both use the
-same public URL.
-
-The playbook applies [Open WebUI settings](open-webui/settings.json) to new and
-restored databases. The snapshot includes the private image and video
-connections and the Qwen4 model settings. It captures the non-secret settings
-from the admin and model configuration. Update the snapshot when changing those
-settings in the UI. Keep the full admin export private, as it can contain credentials.
+The playbook applies the encrypted Open WebUI configuration and the
+[Qwen4 model overrides](open-webui/models.json) to new and restored databases.
+The configuration includes the private image and video connections and the
+web search and loader settings. Store updates to the exported configuration
+with SOPS so recovery applies the latest settings.
 
 ## GPU hang diagnostics
 
@@ -111,28 +123,17 @@ check `/var/crash` for the dump and its kernel log.
 
 ## Persistent data
 
-The playbook restores configuration, not conversation history or uploaded files
-from Git. Without a data backup, MongoDB starts empty and users sign in again.
-Back up the following separately:
+Open WebUI conversations and uploaded files live in the service's data
+directory. Back up these paths separately from the repo.
 
-- `/home/openwebui/OpenWebUI/data` for Open WebUI conversations, files and
-  settings. Preserve its `deployment/runtime-secrets.json` under
-  `/home/openwebui`, or `OpenWebUI/secrets.env` for backups taken before
-  recovery managed the session key.
-- `/home/librechat/LibreChat/data-node` for MongoDB data, including accounts,
-  conversations, settings and the saved Main agent used by the model picker.
-- `/home/librechat/LibreChat/uploads`, `images`, `data`, and `skill`.
-- `/home/librechat/deployment/runtime-secrets.json` if retaining encrypted
-  credentials stored in the LibreChat database. For backups taken before
-  recovery managed these keys, preserve `/home/librechat/LibreChat/.env`.
-- `/home/llama/trawlr/.env` for optional Trawlr provider credentials
-  and the Crawl4AI token.
+- `/var/lib/openwebui/data` for Open WebUI conversations, files and settings.
+  Preserve `/etc/openwebui/runtime-secrets.json` with the database so recovery
+  can restore the session key.
 
-Take filesystem backups of MongoDB only while its container is stopped, or use
-MongoDB's dump/restore tools. A staged tar archive with paths relative to `/`
-can be restored by setting `rigby_data_archive` to its absolute target path.
-The playbook stops both frontends before extracting it and restores
-application ownership. Only restore archives you created and trust.
+To restore a staged tar archive with paths relative to `/`, set
+`rigby_data_archive` to its absolute path on Rigby. The playbook stops Open
+WebUI before extraction and restores its data ownership. It maps Open WebUI
+data and keys from older archives under `/home/openwebui` to their current paths.
 
 ## Model artifacts
 
@@ -140,20 +141,13 @@ The playbook downloads the pinned Qwen4, NoctQ and FastH3 `.rad` files into
 `text/`, `image/` and `video/` under `/home/llama/models/radiance`. It checks
 existing copies against their SHA-256 checksums.
 
-The Trawlr cache can be recreated automatically.
-
 ## Deployment files
 
 - `radiance/` and `templates/radiance.service.j2`: fleet settings, runtime
   patch, GPU tuning, and the recovery unit. The recovery unit incorporates
   the active settings from the live Radiance drop-ins.
-- `open-webui/` and `librechat/`: frontend configuration and runtime image builds.
-- `trawlr/`: Compose override, environment template, MCP authentication
-  proxy, service unit, and snapshot timer. Recovery uses the revision and
-  installed checkout path in `playbooks/vars/main.yml`.
+- `open-webui/`: frontend configuration and runtime image build.
+- `brave-mcp/` and `firecrawl/`: web search and page retrieval services.
 - `gateway/`: private inference and frontend gateway configuration and unit.
 - `templates/`: application environments and host repository/network definitions.
-- `security/` and `crawl4ai/`: CA policy and container runtime build inputs.
-
-The MongoDB build includes the exact Brotli package used by the running image,
-so recovery does not depend on an artifact remaining in Rigby's apt cache.
+- `security/`: host CA policy and shared container trust bundle.

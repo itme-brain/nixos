@@ -49,3 +49,11 @@ models:
     tp: 2
     vision-tower-placement: ram
     park: { ram: required, restore: full }
+
+  d1-3b:
+    model: /home/llama/models/radiance/decisions/d1-3b-iq8r.rad
+    aliases: [d1]
+    tp: 1
+    cards: [0]
+    pin: true
+    max-model-len: 32768

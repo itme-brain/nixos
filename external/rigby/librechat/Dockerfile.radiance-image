@@ -1,4 +1,0 @@
-FROM librechat-local:v0.8.8-node24.22.1
-COPY overrides/api/ /app/api/
-RUN node --check /app/api/app/clients/tools/structured/OpenAIImageTools.js \
-    && node --check /app/api/server/services/Radiance/images.js

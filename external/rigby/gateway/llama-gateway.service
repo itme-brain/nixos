@@ -1,5 +1,5 @@
 [Unit]
-Description=LibreChat and inference API gateway
+Description=Open WebUI and inference API gateway
 Requires=docker.service
 After=docker.service llama-server.service
 Conflicts=llama-server.service
@@ -11,7 +11,7 @@ Group=docker
 EnvironmentFile=/etc/rigby/ai.env
 ExecStartPre=+/usr/local/sbin/ensure-rigby-ai-network
 ExecStartPre=+/usr/local/sbin/render-rigby-ai-auth
-ExecStart=/usr/bin/docker run --rm --name llama-gateway --network host --mount type=bind,src=/etc/infra-pki/certs,dst=/etc/ssl/certs,readonly --env SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt --env SSL_CERT_DIR=/etc/ssl/certs --env REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt --env CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt --env AWS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt --env PIP_CERT=/etc/ssl/certs/ca-certificates.crt --env UV_NATIVE_TLS=true --pull never --mount type=bind,src=/home/llama/gateway/nginx.conf,dst=/etc/nginx/nginx.conf,readonly --mount type=bind,src=/etc/trawlr/api-auth.conf,dst=/etc/nginx/api-auth.conf,readonly nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+ExecStart=/usr/bin/docker run --rm --name llama-gateway --network host --mount type=bind,src=/etc/infra-pki/certs,dst=/etc/ssl/certs,readonly --env SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt --env SSL_CERT_DIR=/etc/ssl/certs --env REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt --env CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt --env AWS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt --env PIP_CERT=/etc/ssl/certs/ca-certificates.crt --env UV_NATIVE_TLS=true --pull never --mount type=bind,src=/home/llama/gateway/nginx.conf,dst=/etc/nginx/nginx.conf,readonly --mount type=bind,src=/etc/rigby/nginx-api-auth.conf,dst=/etc/nginx/api-auth.conf,readonly nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
 ExecStop=/usr/bin/docker stop --time 15 llama-gateway
 Restart=on-failure
 RestartSec=5
