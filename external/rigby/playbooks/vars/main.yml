@@ -75,9 +75,10 @@ radiance_model_artifacts:
   - name: video/fasth3-8-step-v2-i8.rad
     url: https://huggingface.co/StillDeadcode/fasth3-8-step-v2-i8/resolve/3a4a9fb457092ab53587fcca4a859dae6b26d099/fasth3-8-step-v2-i8.rad
     sha256: 07656bcdfc8db9b3ec32df5d4ecb2e5ccc2748acb9f4ef0541d86f2721ea1301
-trawlr_root: /home/llama/web-search-mcp
-trawlr_revision: ff46526887c9e40da796aae9a82a2ffe51c209b3
+trawlr_root: /home/llama/trawlr
+trawlr_revision: 3e80d4221f79173359ddcb0dc4c179aaddad3edc
 trawlr_repo: https://github.com/itme-brain/trawlr
+trawlr_search_timezone: America/New_York
 trawlr_rss_feeds:
   - https://www.france24.com/en/rss
   - https://feeds.npr.org/1001/rss.xml

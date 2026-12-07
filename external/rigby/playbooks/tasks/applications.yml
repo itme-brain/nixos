@@ -21,7 +21,7 @@
     - {path: /home/openwebui/deployment, owner: openwebui}
     - {path: /etc/radiance, owner: root, group: llama}
     - {path: /etc/rigby, owner: root, group: llama}
-    - {path: /etc/web-search-mcp, owner: root, mode: '0755'}
+    - {path: /etc/trawlr, owner: root, mode: '0755'}
     - {path: /usr/local/lib/infra-security, owner: root, mode: '0755'}
 
 - name: Check out pinned application source
@@ -63,7 +63,7 @@
     unsafe_writes: true
   loop:
     - {src: 'gateway/nginx.conf', dest: /home/llama/gateway/nginx.conf, owner: llama}
-    - {src: 'trawlr/nginx.conf', dest: /etc/web-search-mcp/nginx.conf, owner: root}
+    - {src: 'trawlr/nginx.conf', dest: /etc/trawlr/nginx.conf, owner: root}
     - {src: 'trawlr/docker-compose.override.yml', dest: '{{ trawlr_root }}/docker-compose.override.yml', owner: llama}
     - {src: 'librechat/compose.radiance.yaml', dest: '{{ librechat_root }}/compose.radiance.yaml', owner: librechat}
     - {src: 'librechat/librechat.radiance.yaml', dest: '{{ librechat_root }}/librechat.radiance.yaml', owner: librechat}
@@ -273,7 +273,7 @@
     force: true
   loop:
     - {src: /etc/rigby/ai.env, path: /etc/radiance/api.env}
-    - {src: /etc/rigby/nginx-api-auth.conf, path: /etc/web-search-mcp/api-auth.conf}
+    - {src: /etc/rigby/nginx-api-auth.conf, path: /etc/trawlr/api-auth.conf}
 
 - name: Apply host and container CA trust policy
   ansible.builtin.include_tasks: pki.yml
@@ -337,7 +337,7 @@
       - -f
       - /home/llama/deployment/crawl4ai/compose.security.yaml
       - build
-      - web-search-mcp
+      - trawlr
     chdir: "{{ trawlr_root }}"
   become_user: llama
   changed_when: true
@@ -353,9 +353,9 @@
     - {src: 'librechat/librechat.service', name: librechat.service}
     - {src: 'open-webui/open-webui.service', name: open-webui.service}
     - {src: 'gateway/llama-gateway.service', name: llama-gateway.service}
-    - {src: 'trawlr/trawlr.service', name: web-search-mcp.service}
-    - {src: 'trawlr/valkey-snapshot.service', name: web-search-valkey-snapshot.service}
-    - {src: 'trawlr/valkey-snapshot.timer', name: web-search-valkey-snapshot.timer}
+    - {src: 'trawlr/trawlr.service', name: trawlr.service}
+    - {src: 'trawlr/valkey-snapshot.service', name: trawlr-valkey-snapshot.service}
+    - {src: 'trawlr/valkey-snapshot.timer', name: trawlr-valkey-snapshot.timer}
     - {src: 'radiance/r9700-tune.service', name: r9700-tune.service}
 
 - name: Create frontend unit override directories
@@ -375,9 +375,3 @@
     group: root
     mode: "0644"
   loop: [librechat, open-webui]
-
-- name: Remove superseded Trawlr unit overrides
-  ansible.builtin.file:
-    path: "/etc/systemd/system/web-search-mcp.service.d/{{ item }}"
-    state: absent
-  loop: [runtime.conf, zz-security.conf]

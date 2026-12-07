@@ -174,8 +174,8 @@
   loop:
     - r9700-tune.service
     - llama-gateway.service
-    - web-search-mcp.service
-    - web-search-valkey-snapshot.timer
+    - trawlr.service
+    - trawlr-valkey-snapshot.timer
     - radiance.service
     - open-webui.service
 

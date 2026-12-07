@@ -20,7 +20,7 @@ docker build -t crawl4ai-local:0.9.5-node24.22.1-brotli1.2.1 /home/llama/deploym
 
 The [Trawlr unit](../trawlr/trawlr.service) loads the runtime override after
 the deployment's other Compose files. To replace the crawler, run the following
-from `/home/llama/web-search-mcp` after building the image:
+from `/home/llama/trawlr` after building the image:
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.override.yml \

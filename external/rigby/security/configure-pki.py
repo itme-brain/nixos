@@ -115,7 +115,7 @@ def compose(path, services):
     path = Path(path)
     doc = yaml.load(path.read_text(), Loader=Loader) if path.exists() else {"services": {}}
     for name, (bundles, node) in services.items():
-        if name == "mcp-auth" and name not in doc.get("services", {}):
+        if name == "trawlr-auth" and name not in doc.get("services", {}):
             continue
         secure_service(doc.setdefault("services", {}).setdefault(name, {}), bundles, node)
     write(path, yaml.dump(doc, Dumper=Dumper, sort_keys=False))
@@ -186,12 +186,12 @@ def main():
 
     py = "/usr/local/lib/python3.12/site-packages"
     python_bundles = [f"{py}/certifi/cacert.pem", f"{py}/pip/_vendor/certifi/cacert.pem"]
-    compose("/home/llama/web-search-mcp/docker-compose.override.yml", {
-        "web-search-mcp": (python_bundles, False),
-        "web-search-mcp-canary": (python_bundles, False),
+    compose("/home/llama/trawlr/docker-compose.override.yml", {
+        "trawlr": (python_bundles, False),
+        "trawlr-canary": (python_bundles, False),
         "crawl4ai": (python_bundles, True),
         "searxng": (["/usr/local/searxng/.venv/lib/python3.14/site-packages/certifi/cacert.pem"], False),
-        "mcp-auth": ([], False), "valkey": ([], False),
+        "trawlr-auth": ([], False), "valkey": ([], False),
     })
     if Path("/home/librechat/LibreChat/compose.radiance.yaml").exists():
         compose("/home/librechat/LibreChat/compose.radiance.yaml", {

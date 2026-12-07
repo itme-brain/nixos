@@ -38,7 +38,7 @@ read_keys() {
 verify_rigby() {
     if [[ $(read_rigby) != "$current" ||
           $(readlink -f /etc/radiance/api.env) != "$shared_env" ||
-          $(readlink -f /etc/web-search-mcp/api-auth.conf) != /etc/rigby/nginx-api-auth.conf ||
+          $(readlink -f /etc/trawlr/api-auth.conf) != /etc/rigby/nginx-api-auth.conf ||
           ! -x /usr/local/sbin/render-rigby-ai-auth ]]; then
         printf 'Rigby does not have the expected shared-key configuration.\n' >&2
         return 1
@@ -113,10 +113,10 @@ apply_rigby() {
 
     systemctl restart radiance
     systemctl restart llama-gateway
-    cd /home/llama/web-search-mcp
+    cd /home/llama/trawlr
     runuser -u llama -- docker compose -f docker-compose.yml -f docker-compose.override.yml \
         -f /home/llama/deployment/crawl4ai/compose.security.yaml \
-        up -d --no-deps --no-build --pull never --force-recreate mcp-auth
+        up -d --no-deps --no-build --pull never --force-recreate trawlr-auth
 
     for _ in $(seq 1 60); do
         if verify_rigby >/dev/null 2>&1; then return 0; fi

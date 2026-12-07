@@ -22,7 +22,7 @@ with Rigby on 2026-12-06.
   OIDC, Qwen4 chat, NoctQ images, and built-in FastH3 video generation.
   LibreChat and MongoDB are available through the disabled `librechat.service`.
 - Trawlr with federated discovery, five publisher RSS feeds, Crawl4AI, Valkey,
-  and a five-minute Valkey snapshot timer.
+  and a five-minute Valkey snapshot timer. Calendar searches use America/New_York.
 - NGINX gateways for the frontend and inference on port 9331 and authenticated
   MCP on port 8002. The private Docker bridge gives the two frontends access
   on port 9333. The gateway supplies the upstream bearer key.
@@ -53,7 +53,7 @@ On the first run, recovery imports the session keys and Crawl4AI token from
 the existing env files where available.
 
 The recovery playbook preserves `DATA_GOV_API_KEY` and `SEARCH_CONTACT` from
-`/home/llama/web-search-mcp/.env`. On a fresh host, they can be set as
+`/home/llama/trawlr/.env`. On a fresh host, they can be set as
 `trawlr_data_gov_api_key` and `trawlr_search_contact` in a private Ansible
 variables file outside the repository. Both settings are optional.
 
@@ -125,7 +125,7 @@ Back up the following separately:
 - `/home/librechat/deployment/runtime-secrets.json` if retaining encrypted
   credentials stored in the LibreChat database. For backups taken before
   recovery managed these keys, preserve `/home/librechat/LibreChat/.env`.
-- `/home/llama/web-search-mcp/.env` for optional Trawlr provider credentials
+- `/home/llama/trawlr/.env` for optional Trawlr provider credentials
   and the Crawl4AI token.
 
 Take filesystem backups of MongoDB only while its container is stopped, or use
