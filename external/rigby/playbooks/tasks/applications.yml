@@ -33,7 +33,7 @@
     force: false
   become_user: "{{ item.owner }}"
   loop:
-    - {repo: '{{ web_search_repo }}', dest: '{{ web_search_root }}', version: '{{ web_search_revision }}', owner: llama}
+    - {repo: '{{ trawlr_repo }}', dest: '{{ trawlr_root }}', version: '{{ trawlr_revision }}', owner: llama}
     - {repo: '{{ librechat_repo }}', dest: '{{ librechat_root }}', version: '{{ librechat_revision }}', owner: librechat}
 
 - name: Create bind-mounted state and configuration directories
@@ -44,7 +44,6 @@
     group: "{{ item.owner }}"
     mode: "0750"
   loop:
-    - {path: '{{ web_search_root }}/searxng/config', owner: llama}
     - {path: '{{ librechat_root }}/data-node', owner: librechat}
     - {path: '{{ librechat_root }}/uploads', owner: librechat}
     - {path: '{{ librechat_root }}/logs', owner: librechat}
@@ -64,8 +63,8 @@
     unsafe_writes: true
   loop:
     - {src: 'gateway/nginx.conf', dest: /home/llama/gateway/nginx.conf, owner: llama}
-    - {src: 'gateway/web-search-nginx.conf', dest: /etc/web-search-mcp/nginx.conf, owner: root}
-    - {src: 'web-search/docker-compose.override.yml', dest: '{{ web_search_root }}/docker-compose.override.yml', owner: llama}
+    - {src: 'trawlr/nginx.conf', dest: /etc/web-search-mcp/nginx.conf, owner: root}
+    - {src: 'trawlr/docker-compose.override.yml', dest: '{{ trawlr_root }}/docker-compose.override.yml', owner: llama}
     - {src: 'librechat/compose.radiance.yaml', dest: '{{ librechat_root }}/compose.radiance.yaml', owner: librechat}
     - {src: 'librechat/librechat.radiance.yaml', dest: '{{ librechat_root }}/librechat.radiance.yaml', owner: librechat}
     - {src: 'open-webui/compose.yaml', dest: '{{ open_webui_root }}/compose.yaml', owner: openwebui, mode: '0640'}
@@ -183,23 +182,54 @@
     creates: /home/openwebui/deployment/runtime-secrets.json
   no_log: true
 
-- name: Generate search-internal keys once per installation
+- name: Read the existing Trawlr provider settings and crawler token
   ansible.builtin.command:
     argv:
       - /usr/bin/python3
       - -c
       - |
-        import json, os, secrets
+        import ast, json, sys
+        from pathlib import Path
+
+        settings = {}
+        env = Path(sys.argv[1])
+        if env.is_file():
+            for line in env.read_text().splitlines():
+                name, _, value = line.partition('=')
+                name, value = name.strip(), value.strip()
+                if name in {'CRAWL4AI_API_TOKEN', 'DATA_GOV_API_KEY', 'SEARCH_CONTACT'} and value:
+                    settings[name] = ast.literal_eval(value) if value[0] in ("'", '"') else value.split(' #', 1)[0]
+        print(json.dumps(settings))
+      - "{{ trawlr_root }}/.env"
+  register: trawlr_existing_environment
+  changed_when: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Keep the existing Trawlr settings in memory
+  ansible.builtin.set_fact:
+    trawlr_existing_settings: "{{ trawlr_existing_environment.stdout | from_json }}"
+    cacheable: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Preserve or generate the internal Crawl4AI token
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -c
+      - |
+        import json, os, secrets, sys
         path = '/home/llama/deployment/runtime-secrets.json'
-        keys = {
-            'crawl4ai_api_token': secrets.token_urlsafe(48),
-            'searxng_secret_key': secrets.token_hex(32),
-        }
+        keys = {'crawl4ai_api_token': sys.stdin.read() or secrets.token_urlsafe(48)}
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, 'w') as out:
             json.dump(keys, out)
     creates: /home/llama/deployment/runtime-secrets.json
+    stdin: "{{ trawlr_existing_settings.CRAWL4AI_API_TOKEN | default('') }}"
+    stdin_add_newline: false
   no_log: true
+  when: not ansible_check_mode
 
 - name: Read application-local keys
   ansible.builtin.slurp:
@@ -213,25 +243,24 @@
   ansible.builtin.set_fact:
     librechat_runtime_secrets: "{{ rigby_runtime_keys.results[0].content | b64decode | from_json }}"
     open_webui_runtime_secrets: "{{ rigby_runtime_keys.results[1].content | b64decode | from_json }}"
-    search_runtime_secrets: "{{ rigby_runtime_keys.results[2].content | b64decode | from_json }}"
+    trawlr_runtime_secrets: "{{ rigby_runtime_keys.results[2].content | b64decode | from_json }}"
     cacheable: false
   no_log: true
   when: not ansible_check_mode
 
 - name: Render application environments and the shared key
   ansible.builtin.template:
-    src: "{{ playbook_dir }}/../templates/{{ item.src }}"
+    src: "{{ playbook_dir }}/../{{ item.src }}"
     dest: "{{ item.dest }}"
     owner: "{{ item.owner }}"
     group: "{{ item.group | default(item.owner) }}"
     mode: "{{ item.mode | default('0600') }}"
     unsafe_writes: true
   loop:
-    - {src: radiance-api.env.j2, dest: /etc/rigby/ai.env, owner: root, group: llama, mode: '0640'}
-    - {src: librechat.env.j2, dest: '{{ librechat_root }}/.env', owner: librechat}
-    - {src: open-webui-secrets.env.j2, dest: '{{ open_webui_root }}/secrets.env', owner: openwebui}
-    - {src: web-search.env.j2, dest: '{{ web_search_root }}/.env', owner: llama}
-    - {src: searxng-settings.yml.j2, dest: '{{ web_search_root }}/searxng/config/settings.yml', owner: llama, mode: '0644'}
+    - {src: templates/radiance-api.env.j2, dest: /etc/rigby/ai.env, owner: root, group: llama, mode: '0640'}
+    - {src: templates/librechat.env.j2, dest: '{{ librechat_root }}/.env', owner: librechat}
+    - {src: templates/open-webui-secrets.env.j2, dest: '{{ open_webui_root }}/secrets.env', owner: openwebui}
+    - {src: trawlr/runtime.env.j2, dest: '{{ trawlr_root }}/.env', owner: llama}
   no_log: true
   when: not ansible_check_mode
 
@@ -274,12 +303,12 @@
   become_user: openwebui
   changed_when: true
 
-- name: Pull the gateway image used by the systemd unit
+- name: Pull the image used by the private gateway and Trawlr auth proxy
   ansible.builtin.command:
     argv: [docker, pull, '{{ rigby_nginx_image }}']
   changed_when: true
 
-- name: Pull search dependencies with the live Compose overrides
+- name: Pull Trawlr dependencies with the live Compose overrides
   ansible.builtin.command:
     argv:
       - docker
@@ -290,18 +319,13 @@
       - docker-compose.override.yml
       - -f
       - /home/llama/deployment/crawl4ai/compose.security.yaml
-      - --profile
-      - lfm
       - pull
-      - searxng
       - valkey
-      - lfm
-      - mcp-auth
-    chdir: "{{ web_search_root }}"
+    chdir: "{{ trawlr_root }}"
   become_user: llama
   changed_when: true
 
-- name: Build the pinned web-search application
+- name: Build the pinned Trawlr application
   ansible.builtin.command:
     argv:
       - docker
@@ -312,11 +336,9 @@
       - docker-compose.override.yml
       - -f
       - /home/llama/deployment/crawl4ai/compose.security.yaml
-      - --profile
-      - lfm
       - build
       - web-search-mcp
-    chdir: "{{ web_search_root }}"
+    chdir: "{{ trawlr_root }}"
   become_user: llama
   changed_when: true
 
@@ -331,9 +353,9 @@
     - {src: 'librechat/librechat.service', name: librechat.service}
     - {src: 'open-webui/open-webui.service', name: open-webui.service}
     - {src: 'gateway/llama-gateway.service', name: llama-gateway.service}
-    - {src: 'web-search/web-search-mcp.service', name: web-search-mcp.service}
-    - {src: 'web-search/web-search-valkey-snapshot.service', name: web-search-valkey-snapshot.service}
-    - {src: 'web-search/web-search-valkey-snapshot.timer', name: web-search-valkey-snapshot.timer}
+    - {src: 'trawlr/trawlr.service', name: web-search-mcp.service}
+    - {src: 'trawlr/valkey-snapshot.service', name: web-search-valkey-snapshot.service}
+    - {src: 'trawlr/valkey-snapshot.timer', name: web-search-valkey-snapshot.timer}
     - {src: 'radiance/r9700-tune.service', name: r9700-tune.service}
 
 - name: Create frontend unit override directories
@@ -354,7 +376,7 @@
     mode: "0644"
   loop: [librechat, open-webui]
 
-- name: Remove superseded web-search unit overrides
+- name: Remove superseded Trawlr unit overrides
   ansible.builtin.file:
     path: "/etc/systemd/system/web-search-mcp.service.d/{{ item }}"
     state: absent

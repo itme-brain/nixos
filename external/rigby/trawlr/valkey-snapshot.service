@@ -1,5 +1,5 @@
 [Unit]
-Description=Save web-search Valkey cache without a forked background snapshot
+Description=Save Trawlr Valkey cache without a forked background snapshot
 Requires=docker.service
 After=docker.service
 

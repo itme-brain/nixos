@@ -156,7 +156,7 @@ in
         };
 
         # MCP servers (same-origin with the web UI to avoid CORS)
-        locations."= /mcp/web-search" = {
+        locations."= /mcp/trawlr" = {
           proxyPass = "http://192.168.0.23:8002/mcp";
           proxyWebsockets = true;
           extraConfig = apiKeyAuth + ''

@@ -1,0 +1,123 @@
+diff --git a/arch/common/rad_block_audio_codec.h b/arch/common/rad_block_audio_codec.h
+index 408fb2b5..42ebb0fb 100644
+--- a/arch/common/rad_block_audio_codec.h
++++ b/arch/common/rad_block_audio_codec.h
+@@ -467,6 +467,7 @@ struct BigVganLayout {
+     const char* in_name     = "conv_in";
+     const char* out_name    = "conv_out";
+     const char* act_out     = "act_out";
++    const char* act_out_name = nullptr;  /* stored name when it differs from the checkpoint name */
+     const char* out_act     = "none";  /* "none" or "clamp" */
+     const char* out_buf     = "wav";
+     const char* down_filter = "downsample.filter";
+@@ -633,7 +634,8 @@ struct BigVgan {
+         }
+         const int64_t Rn = rows[ns], cn = hidden >> ns;
+         wav = decl_b(b, nm.f("%s.%s", dn, lay.out_buf), RAD_F32, { Rn, out });
+-        RAD_ARCH_TRY(declare_bigvgan_act(b, nm, act, nm.f("%s.%s", dn, lay.act_out),
++        const char* act_out_name = lay.act_out_name ? lay.act_out_name : lay.act_out;
++        RAD_ARCH_TRY(declare_bigvgan_act(b, nm, act, nm.f("%s.%s", dn, act_out_name),
+                                          nm.ckpt("%s.%s", src, lay.act_out), lay.down_filter,
+                                          cn, Rn, avg[ns], cu[ns], t1[ns], grp));
+         return declare_bigvgan_conv(b, nm, cout, nm.f("%s.%s", dn, lay.out_name),
+diff --git a/arch/minimaxh3/minimaxh3.cpp b/arch/minimaxh3/minimaxh3.cpp
+index c7ea7ce2..a3b7e9c6 100644
+--- a/arch/minimaxh3/minimaxh3.cpp
++++ b/arch/minimaxh3/minimaxh3.cpp
+@@ -1408,6 +1408,10 @@ static int declare_audio(RadBuilder* b, const RadModelMeta* meta, Model& m) {
+     lay.in_name          = "conv_pre";
+     lay.out_name         = "conv_post";
+     lay.act_out          = "activation_post";
++    // Earlier H3 containers stored the final BigVGAN activation as aud.act_post.
++    RadEncoding legacy_activation{};
++    if (rad_weight_encoding(b, nm.f("aud.act_post.alpha"), &legacy_activation, nullptr, nullptr) == RAD_OK)
++        lay.act_out_name = "act_post";
+     lay.out_act          = "clamp";
+     lay.out_buf          = "mono";
+     lay.down_filter      = "downsample.lowpass.filter";
+diff --git a/core/fleet/fleet.cpp b/core/fleet/fleet.cpp
+index d411426c..3b3f679c 100644
+--- a/core/fleet/fleet.cpp
++++ b/core/fleet/fleet.cpp
+@@ -1150,7 +1150,7 @@ int Fleet::make_room(Model& m, const std::map<int, int64_t>& need, std::string*
+                        &plan, &w, &need)) {
+             std::string staying;
+             for (const Resident& r : res)
+-                if (r.pin || r.keep || r.priority > m.entry.priority)
++                if (touches(r.cards, need) && (r.pin || r.keep || r.priority > m.entry.priority))
+                     staying += (staying.empty() ? "" : ", ") + models_[r.id]->entry.name;
+             *why = "it needs " + std::to_string((worst + kMiB - 1) / kMiB) + " MiB on card(s) " +
+                    cards_str(cards) + " and that much cannot be made free there" +
+diff --git a/libref/ref_sample.cpp b/libref/ref_sample.cpp
+index d26cb403..7a7212af 100644
+--- a/libref/ref_sample.cpp
++++ b/libref/ref_sample.cpp
+@@ -139,7 +139,9 @@ static inline bool hist_window(const RadSampleParams& sp, int32_t last_n, int64_
+ int ref_sample_penalties(const RadArgs* a, RadStream) {
+     LogitsCtx C;
+     RAD_REF_TRY(logits_ctx(a, 3, true, true, &C));
+-    const auto [lg, n_vocab, M, hmax, voff, rp] = C;
++    const RadTensor* lg = C.lg;
++    const int64_t n_vocab = C.n_vocab, M = C.M, hmax = C.hmax, voff = C.voff;
++    const RadSampleParams* rp = C.p;
+     const RadTensor* hist = &a->t[2];
+
+     REF_PAR_FOR(M * (n_vocab + hmax))
+@@ -211,7 +213,9 @@ static inline float dry_penalty(float multiplier, float base, int64_t e) {
+ int ref_sample_dry(const RadArgs* a, RadStream) {
+     LogitsCtx C;
+     RAD_REF_TRY(logits_ctx(a, 3, true, true, &C));
+-    const auto [lg, n_vocab, M, hmax, voff, rp] = C;
++    const RadTensor* lg = C.lg;
++    const int64_t n_vocab = C.n_vocab, M = C.M, hmax = C.hmax, voff = C.voff;
++    const RadSampleParams* rp = C.p;
+     const RadTensor *hist = &a->t[2], *brk = t_in(a, 3);
+     /* The breaker plane matches the history position for position. */
+     if (brk && numel(brk) < M * hmax) return RAD_E_SHAPE;
+@@ -294,7 +298,9 @@ int ref_sample_dry(const RadArgs* a, RadStream) {
+ int ref_sample_ngram_ban(const RadArgs* a, RadStream) {
+     LogitsCtx C;
+     RAD_REF_TRY(logits_ctx(a, 4, true, true, &C));
+-    const auto [lg, n_vocab, M, hmax, voff, rp] = C;
++    const RadTensor* lg = C.lg;
++    const int64_t n_vocab = C.n_vocab, M = C.M, hmax = C.hmax, voff = C.voff;
++    const RadSampleParams* rp = C.p;
+     const RadTensor *hist = &a->t[2], *ng = &a->t[3];
+     const RadTensor* wl = a->n_t > 4 && a->t[4].data ? &a->t[4] : nullptr;
+     /* One {n, window} pair a row. At least M pairs, so a plane shared by sparser row sets is not
+@@ -431,7 +437,10 @@ enum Narrow { NR_TOPP, NR_MINP, NR_TYPICAL, NR_XTC };
+ static int narrow(const RadArgs* a, Narrow which) {
+     CandCtx C;
+     RAD_REF_TRY(cand_ctx(a, 3, 0, 1, 2, nullptr, &C));
+-    const auto [ci, cv, n_cand, M, rp] = C;
++    const RadTensor* ci = C.ci;
++    const RadTensor* cv = C.cv;
++    const int64_t n_cand = C.n_cand, M = C.M;
++    const RadSampleParams* rp = C.p;
+
+     REF_PAR_FOR(M * n_cand * 4)
+     for (int64_t m = 0; m < M; ++m) {
+@@ -589,7 +598,10 @@ int ref_sample_mask(const RadArgs* a, RadStream) {
+ int ref_sample_pick(const RadArgs* a, RadStream) {
+     CandCtx C;
+     RAD_REF_TRY(cand_ctx(a, 4, 0, 1, 2, &a->t[3], &C));
+-    const auto [ci, cv, n_cand, M, rp] = C;
++    const RadTensor* ci = C.ci;
++    const RadTensor* cv = C.cv;
++    const int64_t n_cand = C.n_cand, M = C.M;
++    const RadSampleParams* rp = C.p;
+     const RadTensor* tok = &a->t[3];
+
+     REF_PAR_FOR(M * n_cand * 4)
+@@ -707,7 +719,10 @@ int ref_sample_logprobs(const RadArgs* a, RadStream) {
+ int ref_sample_merge_topk(const RadArgs* a, RadStream) {
+     CandCtx C;
+     RAD_REF_TRY(cand_ctx(a, 4, 2, 3, 1, nullptr, &C));
+-    const auto [ci, cv, n_cand, M, rp] = C;
++    const RadTensor* ci = C.ci;
++    const RadTensor* cv = C.cv;
++    const int64_t n_cand = C.n_cand, M = C.M;
++    const RadSampleParams* rp = C.p;
+     const RadTensor* gt = &a->t[0];
+     /* Each entry packs a u32 id and an f32 logit in a u32 buffer, so the logit is read by bit
+      * pattern (`ldt` would convert 0x40800000 to 1.08e9, not 4.0). */

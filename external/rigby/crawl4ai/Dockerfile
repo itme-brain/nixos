@@ -1,6 +1,6 @@
-# TEMPORARY: retire this image, Compose override and zz-security.conf once
+# Retire this image and its Compose override once
 # the official image fixes Node, Python Brotli, system Brotli and Pillow's copy.
-# Verify both browser drivers and an authenticated crawl; retain CA/auth/LFM settings.
+# Verify both browser drivers, private CA trust and an authenticated crawl.
 FROM node:24.22.1-bookworm-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
       build-essential cmake curl ca-certificates \

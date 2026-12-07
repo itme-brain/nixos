@@ -41,8 +41,8 @@ services:
       ENABLE_OLLAMA_API: "false"
       ENABLE_DIRECT_CONNECTIONS: "false"
       OPENAI_API_BASE_URL: http://172.31.254.1:9333/v1
-      OPENAI_API_CONFIGS: '{"0":{"model_ids":["Inkling-2-Mini"]}}'
-      DEFAULT_MODELS: Inkling-2-Mini
+      OPENAI_API_CONFIGS: '{"0":{"model_ids":["Qwen4-35B-A3B"]}}'
+      DEFAULT_MODELS: Qwen4-35B-A3B
       ENABLE_IMAGE_GENERATION: "true"
       IMAGE_GENERATION_ENGINE: openai
       IMAGES_OPENAI_API_BASE_URL: http://172.31.254.1:9333/v1
@@ -53,6 +53,7 @@ services:
       IMAGES_EDIT_OPENAI_API_BASE_URL: http://172.31.254.1:9333/v1
       IMAGE_EDIT_MODEL: NoctQ-V4
       ENABLE_OPENAI_IMAGE_EDIT_NORMALIZATION: "false"
+      VIDEO_GENERATION_TIMEOUT: "5400"
       SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
       REQUESTS_CA_BUNDLE: /etc/ssl/certs/ca-certificates.crt
     volumes:

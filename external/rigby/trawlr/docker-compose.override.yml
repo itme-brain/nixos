@@ -1,3 +1,4 @@
+# Keep the auth proxy on port 8002 and the upstream MCP listener private.
 services:
   web-search-mcp:
     ports: !override
@@ -31,6 +32,7 @@ services:
       UV_NATIVE_TLS: 'true'
   mcp-auth:
     image: nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+    pull_policy: never
     container_name: web-search-mcp-auth
     network_mode: host
     restart: unless-stopped
@@ -51,6 +53,7 @@ services:
       UV_NATIVE_TLS: 'true'
   valkey:
     image: valkey/valkey-bundle:9.0.5
+    # The systemd timer saves the cache without a forked Valkey snapshot.
     command:
     - --save
     - ''
@@ -89,18 +92,6 @@ services:
     volumes:
     - /etc/infra-pki/certs:/etc/ssl/certs:ro
     - /etc/infra-pki/certs/ca-certificates.crt:/usr/local/searxng/.venv/lib/python3.14/site-packages/certifi/cacert.pem:ro
-    environment:
-      SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
-      SSL_CERT_DIR: /etc/ssl/certs
-      REQUESTS_CA_BUNDLE: /etc/ssl/certs/ca-certificates.crt
-      CURL_CA_BUNDLE: /etc/ssl/certs/ca-certificates.crt
-      AWS_CA_BUNDLE: /etc/ssl/certs/ca-certificates.crt
-      PIP_CERT: /etc/ssl/certs/ca-certificates.crt
-      UV_NATIVE_TLS: 'true'
-  lfm:
-    image: ghcr.io/ggml-org/llama.cpp:server-b10326@sha256:bedbb0f38ff2c84893d2df350473fd438875d9ec23d23ce98e96df240e77d6ba
-    volumes:
-    - /etc/infra-pki/certs:/etc/ssl/certs:ro
     environment:
       SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
       SSL_CERT_DIR: /etc/ssl/certs

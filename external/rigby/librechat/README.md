@@ -2,12 +2,12 @@
 
 `compose.radiance.yaml` runs LibreChat and MongoDB under UID/GID 1004. The
 application configuration in `librechat.radiance.yaml` connects Radiance and
-web-search MCP through the private Rigby gateway. The default Main agent is
+Trawlr through the private Rigby gateway. The default Main agent is
 stored in MongoDB and comes back with its data backup.
 
 The recovery playbook installs the files under `/home/librechat/LibreChat`,
 renders `.env` from the existing OIDC secret and local session keys, and
-installs `librechat.service` as the alternate to Open WebUI. The native image
+installs `librechat.service` as the disabled alternate to Open WebUI. The native image
 tool uses the local gateway placeholder and NoctQ-V4.
 
 `Dockerfile` builds the patched Node base from pinned upstream images.

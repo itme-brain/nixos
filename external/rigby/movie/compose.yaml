@@ -1,0 +1,28 @@
+name: rigby-movie
+services:
+  worker:
+    image: rigby-movie:local
+    pull_policy: never
+    build: .
+    user: "${OPENWEBUI_UID:-1005}:${OPENWEBUI_GID:-1005}"
+    network_mode: host
+    init: true
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    env_file:
+      - /etc/radiance/api.env
+    environment:
+      DATA_DIR: /app/backend/data
+      STATIC_DIR: /tmp/rigby-movie-static
+      PYTHONPATH: /app/backend
+      PYTHONUNBUFFERED: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    entrypoint: [python, /opt/rigby-movie/worker.py]
+    volumes:
+      - .:/opt/rigby-movie:ro
+      - ${OPENWEBUI_DATA_DIR:-/home/openwebui/OpenWebUI/data}:/app/backend/data

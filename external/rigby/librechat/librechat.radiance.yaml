@@ -13,10 +13,10 @@ mcpSettings:
   allowedAddresses:
     - '172.31.254.1:9333'
 mcpServers:
-  web-search:
+  trawlr:
     type: streamable-http
     requiresOAuth: false
-    url: 'http://172.31.254.1:9333/mcp/web-search'
+    url: 'http://172.31.254.1:9333/mcp/trawlr'
     chatMenu: true
     timeout: 60000
 endpoints:
@@ -41,10 +41,10 @@ endpoints:
       apiKey: local-gateway
       baseURL: 'http://172.31.254.1:9333/v1'
       models:
-        default: ['Inkling-2-Mini']
+        default: ['Qwen4-35B-A3B']
         fetch: false
       titleConvo: true
-      titleModel: Inkling-2-Mini
+      titleModel: Qwen4-35B-A3B
       titleMethod: completion
       modelDisplayLabel: Radiance
 

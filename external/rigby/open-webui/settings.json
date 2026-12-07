@@ -81,7 +81,7 @@
     "openai.api_configs": {
       "0": {
         "model_ids": [
-          "Inkling-2-Mini"
+          "Qwen4-35B-A3B"
         ]
       }
     },
@@ -89,8 +89,8 @@
     "task.follow_up.enable": false,
     "task.tags.enable": true,
     "task.title.enable": true,
-    "ui.default_models": "Inkling-2-Mini",
-    "ui.default_pinned_models": "Inkling-2-Mini",
+    "ui.default_models": "Qwen4-35B-A3B",
+    "ui.default_pinned_models": "Qwen4-35B-A3B",
     "ui.model_order_list": [],
     "ui.prompt_suggestions": [],
     "ui.prompt_suggestions_i18n": {},
@@ -99,69 +99,103 @@
     "video_generation.enable": true,
     "videos.connections": [
       {
+        "id": "rigby-radiance-video",
+        "name": "Radiance (Rigby)",
+        "type": "openai",
+        "url": "http://172.31.254.1:9333/v1",
+        "key": "",
         "config": {
-          "access_grants": [],
-          "api_version": "",
-          "auth_type": "none",
           "enable": true,
-          "fps": null,
-          "headers": {},
           "model_ids": [
             "MiniMax-H3"
           ],
-          "nodes": [],
-          "params": {
-            "latent_upscale": 2
-          },
+          "access_grants": [],
           "provider": "",
+          "auth_type": "none",
+          "headers": {},
+          "size": "1024x896",
           "seconds": 5,
-          "size": "768x448",
-          "workflow": ""
-        },
-        "id": "rigby-radiance-video",
-        "key": "",
-        "name": "Radiance (Rigby)",
-        "type": "openai",
-        "url": "http://172.31.254.1:9333/v1"
+          "api_version": "",
+          "params": {
+            "latent_upscale": 1
+          },
+          "workflow": "",
+          "nodes": [],
+          "fps": null
+        }
       }
     ]
   },
   "models": [
     {
+      "id": "Qwen4-35B-A3B",
       "base_model_id": null,
-      "id": "Inkling-2-Mini",
       "is_active": true,
+      "name": "Qwen4-35B-A3B",
       "meta": {
         "builtinTools": {
-          "automations": false,
-          "calendar": false,
+          "visualizations": true,
           "knowledge": false,
+          "calendar": false,
           "memory": false,
           "notes": false,
-          "visualizations": true
+          "automations": false
         },
         "capabilities": {
-          "builtin_tools": true,
-          "citations": true,
-          "code_interpreter": true,
-          "file_upload": true,
-          "image_generation": true,
-          "memory": true,
-          "status_updates": true,
-          "terminal": true,
-          "video_generation": true,
           "vision": true,
-          "web_search": true
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "video_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "memory": true,
+          "builtin_tools": true
         },
         "defaultFeatureIds": [
           "image_generation",
           "video_generation"
         ],
-        "description": null
+        "description": null,
+        "toolIds": [],
+        "filterIds": []
       },
-      "name": "Inkling-2-Mini",
       "params": {
-        "system": "For video requests, call generate_video directly. Omit size and seconds unless the user specifies them."
+        "system": "For video requests, call generate_video directly. Omit size and seconds unless requested. If you supply a size, both dimensions must be multiples of 32.",
+        "model_controls": {
+          "reasoning": {
+            "label": "Reasoning",
+            "default": "high",
+            "options": {
+              "off": {
+                "label": "Off",
+                "params": {
+                  "reasoning_effort": "none"
+                }
+              },
+              "low": {
+                "label": "Low",
+                "params": {
+                  "reasoning_effort": "low"
+                }
+              },
+              "high": {
+                "label": "High",
+                "params": {
+                  "reasoning_effort": "high"
+                }
+              },
+              "xhigh": {
+                "label": "XHigh",
+                "params": {
+                  "reasoning_effort": "xhigh"
+                }
+              }
+            }
+          }
+        }
       }
     }
   ]

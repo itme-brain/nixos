@@ -115,7 +115,7 @@ apply_rigby() {
     systemctl restart llama-gateway
     cd /home/llama/web-search-mcp
     runuser -u llama -- docker compose -f docker-compose.yml -f docker-compose.override.yml \
-        -f /home/llama/deployment/crawl4ai/compose.security.yaml --profile lfm \
+        -f /home/llama/deployment/crawl4ai/compose.security.yaml \
         up -d --no-deps --no-build --pull never --force-recreate mcp-auth
 
     for _ in $(seq 1 60); do

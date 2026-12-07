@@ -1,0 +1,16 @@
+[Unit]
+Description=Rigby Movie worker
+After=docker.service radiance.service open-webui.service
+Requires=docker.service
+PartOf=radiance.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/rigby-movie
+ExecStart=/usr/bin/docker compose up -d --no-build --pull never --force-recreate
+ExecStop=/usr/bin/docker compose stop
+TimeoutStopSec=45
+
+[Install]
+WantedBy=multi-user.target

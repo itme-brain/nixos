@@ -1,0 +1,38 @@
+---
+- name: Install the Movie worker and tool
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../movie/"
+    dest: /opt/rigby-movie/
+    owner: root
+    group: root
+    mode: "0644"
+    directory_mode: "0755"
+  register: rigby_movie_source
+
+- name: Install the Movie worker service
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../movie/rigby-movie.service"
+    dest: /etc/systemd/system/rigby-movie.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: rigby_movie_unit
+
+- name: Check the Movie worker image
+  ansible.builtin.command: docker image inspect rigby-movie:local
+  register: rigby_movie_image
+  changed_when: false
+  failed_when: false
+
+- name: Build the Movie worker image
+  ansible.builtin.command: docker compose build worker
+  args:
+    chdir: /opt/rigby-movie
+  when: rigby_movie_image.rc != 0 or rigby_movie_source.changed
+
+- name: Enable and start the Movie worker
+  ansible.builtin.systemd_service:
+    name: rigby-movie.service
+    daemon_reload: "{{ rigby_movie_unit.changed }}"
+    enabled: true
+    state: "{{ 'restarted' if rigby_movie_source.changed or rigby_movie_unit.changed else 'started' }}"

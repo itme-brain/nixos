@@ -41,30 +41,30 @@
     path: "{{ radiance_root }}/build-release/bin/radiance"
   register: radiance_binary
 
-- name: Install the active Radiance scheduler patch
+- name: Install the active Radiance runtime patch
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../radiance/fleet-card-fallback.patch"
-    dest: "{{ radiance_fleet_config | dirname }}/fleet-card-fallback.patch"
+    src: "{{ playbook_dir }}/../radiance/runtime.patch"
+    dest: "{{ radiance_fleet_config | dirname }}/runtime.patch"
     owner: llama
     group: llama
     mode: "0640"
 
-- name: Check whether the Radiance scheduler patch is already applied
+- name: Check whether the Radiance runtime patch is already applied
   ansible.builtin.command:
-    argv: [git, -C, '{{ radiance_root }}', apply, --reverse, --check, '{{ radiance_fleet_config | dirname }}/fleet-card-fallback.patch']
+    argv: [git, -C, '{{ radiance_root }}', apply, --reverse, --check, '{{ radiance_fleet_config | dirname }}/runtime.patch']
   become_user: llama
-  register: radiance_scheduler_status
+  register: radiance_patch_status
   changed_when: false
   failed_when: false
   when: not ansible_check_mode
 
-- name: Apply the Radiance scheduler patch if needed
+- name: Apply the Radiance runtime patch if needed
   ansible.builtin.command:
-    argv: [git, -C, '{{ radiance_root }}', apply, '{{ radiance_fleet_config | dirname }}/fleet-card-fallback.patch']
+    argv: [git, -C, '{{ radiance_root }}', apply, '{{ radiance_fleet_config | dirname }}/runtime.patch']
   become_user: llama
   when:
     - not ansible_check_mode
-    - radiance_scheduler_status.rc != 0
+    - radiance_patch_status.rc != 0
   changed_when: true
 
 - name: Configure Radiance with ROCm 10.1 and gfx1201
@@ -151,18 +151,18 @@
   ansible.builtin.file:
     path: "/etc/systemd/system/radiance.service.d/{{ item }}"
     state: absent
-  loop: [inkling-2-mini.conf, zz-fleet.conf]
+  loop: [inkling-2-mini.conf, zz-fleet.conf, zzz-qwen4-v2.5.0.conf]
 
-- name: Discover existing services before disabling alternate inference servers
+- name: Discover existing services before disabling inactive applications
   ansible.builtin.service_facts:
 
-- name: Keep alternate frontends and inference servers disabled
+- name: Keep alternate frontends, inference servers and the former Movie worker disabled
   ansible.builtin.systemd_service:
     name: "{{ item }}"
     daemon_reload: true
     enabled: false
     state: stopped
-  loop: [librechat.service, llama-server.service, radiance-d1.service, clef-airy.service]
+  loop: [librechat.service, llama-server.service, radiance-d1.service, clef-airy.service, rigby-movie.service]
   when: item == 'librechat.service' or item in ansible_facts.services
 
 - name: Enable and restart recovered services
@@ -185,7 +185,7 @@
     use_proxy: false
   loop:
     - http://127.0.0.1:3080/health
-    - http://127.0.0.1:8006/health
+    - http://127.0.0.1:8006/ready
     - http://127.0.0.1:9332/health
   register: rigby_health
   until: rigby_health.status == 200
@@ -193,7 +193,7 @@
   delay: 2
   when: not ansible_check_mode
 
-- name: Restore the saved Open WebUI settings and Inkling override
+- name: Restore the saved Open WebUI settings and Qwen4 override
   ansible.builtin.command:
     argv: [docker, compose, exec, -T, -e, OPEN_WEBUI_RECOVERY_SETTINGS, app, python, '-']
     chdir: "{{ open_webui_root }}"
@@ -217,13 +217,13 @@
     rigby_gateway_models.status == 200 and
     (rigby_gateway_models.json.data | rejectattr('id', 'equalto', 'default') |
      items2dict(key_name='id', value_name='tp')) ==
-    {'Inkling-2-Mini': 1, 'NoctQ-V4': 2, 'MiniMax-H3': 2}
+    {'Qwen4-35B-A3B': 1, 'NoctQ-V4': 2, 'FastH3': 2, 'MiniMax-H3': 2}
   retries: 15
   delay: 2
   no_log: true
   when: not ansible_check_mode
 
-- name: Verify Inkling is pinned and media share an exclusive group
+- name: Verify Qwen4 is pinned and media share an exclusive group
   ansible.builtin.uri:
     url: http://127.0.0.1:9332/admin/fleet
     headers:
@@ -233,12 +233,12 @@
   register: rigby_fleet
   until: >-
     rigby_fleet.status == 200 and
-    (rigby_fleet.json.models | selectattr('id', 'equalto', 'Inkling-2-Mini') |
+    (rigby_fleet.json.models | selectattr('id', 'equalto', 'Qwen4-35B-A3B') |
      selectattr('state', 'equalto', 'resident') | selectattr('pinned', 'equalto', true) |
      map(attribute='cards') | list) == [[0]] and
     (rigby_fleet.json.groups | selectattr('name', 'equalto', 'media') |
      selectattr('kind', 'equalto', 'exclusive') | map(attribute='members') | list) ==
-    [['NoctQ-V4', 'MiniMax-H3']]
+    [['NoctQ-V4', 'FastH3']]
   retries: 30
   delay: 2
   no_log: true
@@ -264,7 +264,7 @@
             assert not os.environ.get(name)
         base_url = os.environ['OPENAI_API_BASE_URL']
         with urllib.request.urlopen(base_url + '/models', timeout=5) as response:
-            assert {'Inkling-2-Mini', 'NoctQ-V4', 'MiniMax-H3'} <= {model['id'] for model in json.load(response)['data']}
+            assert {'Qwen4-35B-A3B', 'NoctQ-V4', 'FastH3', 'MiniMax-H3'} <= {model['id'] for model in json.load(response)['data']}
 
         async def check_saved_connections():
             settings = await Config.get_many(
@@ -287,7 +287,7 @@
                 and 'MiniMax-H3' in connection['config']['model_ids']
                 and settings['video_generation.default_model'] == f"{connection['id']}:MiniMax-H3"
                 for connection in settings[VIDEO_CONNECTIONS_CONFIG_KEY]
-            ), 'The restored Open WebUI video settings must use MiniMax on the private Rigby gateway'
+            ), 'The restored Open WebUI video settings must use the MiniMax-H3 alias on the private Rigby gateway'
 
         asyncio.run(check_saved_connections())
     chdir: "{{ open_webui_root }}"

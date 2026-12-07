@@ -191,7 +191,7 @@ def main():
         "web-search-mcp-canary": (python_bundles, False),
         "crawl4ai": (python_bundles, True),
         "searxng": (["/usr/local/searxng/.venv/lib/python3.14/site-packages/certifi/cacert.pem"], False),
-        "lfm": ([], False), "mcp-auth": ([], False), "valkey": ([], False),
+        "mcp-auth": ([], False), "valkey": ([], False),
     })
     if Path("/home/librechat/LibreChat/compose.radiance.yaml").exists():
         compose("/home/librechat/LibreChat/compose.radiance.yaml", {

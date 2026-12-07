@@ -57,27 +57,33 @@ rigby_docker_packages:
   - docker-buildx-plugin
   - docker-compose-plugin
 docker_key_path: /etc/apt/keyrings/docker.asc
-radiance_revision: 3b13fd32663ef52252a7f0be255523480aa22ffe
+radiance_revision: e96d7d3f0f510e583c915d0cf1e2752199064b24
 radiance_repo: https://codeberg.org/StillDeadcode/radiance.git
-radiance_root: /home/llama/servers/radiance/src
+radiance_root: /home/llama/servers/radiance/src-v2.5.0
 radiance_fleet_config: /home/llama/servers/radiance/configs/fleet.yaml
 radiance_gpu_ids: GPU-f5d2ac9c8f8d1a57,GPU-3c962837bd073406,GPU-f383b47876cf382f
 radiance_rocm_root: /opt/rocm/core-10.1
 radiance_build_jobs: 32
 radiance_weights_dir: /home/llama/models/radiance
 radiance_model_artifacts:
-  - name: text/inkling-2-mini-abliterated-iq4r-v4.rad
-    url: https://huggingface.co/stigma604/inkling-2-mini-abliterated-iq4r-v4-radiance/resolve/bdda4d273509da092d14d18cfc060cae72308dca/inkling-2-mini-abliterated-iq4r-v4.rad
-    sha256: baba8e9194f143109ccf32425bd8ea3c0b3b2b44ec4903cf874b71c69f98f48d
+  - name: text/qwen4-35b-a3b-uncensored-iq4r-v4.rad
+    url: https://huggingface.co/davetha/Qwen4-35B-A3B-Uncensored-Radiance-IQ4R-V4/resolve/7b6df038e8243f207b3dc18af97fcfdc42a244b4/qwen4-35b-a3b-uncensored-iq4r-v4.rad
+    sha256: 4fd31bc8acc51bae27123b3f3bb301807ed1568717dbe4bdc230a4ff87703095
   - name: image/noctq-v4-uncensored-iq8r.rad
     url: https://huggingface.co/StillDeadcode/radiance-noctq-v4-uncensored-iq8r/resolve/4bdda46ba3203ad1e8aa21a922b3c9e280b5607a/noctq-v4-uncensored-iq8r.rad
     sha256: 61d8336bfeb9e0c16dc5497f4a9b9c7ef6e82f539105ffbfce04f61065db1f3c
-  - name: video/minimax-h3-i8.rad
-    url: https://huggingface.co/StillDeadcode/minimax-h3-i8/resolve/f56509717d907db91e430788f7730bb149557c91/minimax-h3-i8.rad
-    sha256: 911106e5ed78584973716d8d6477e6b62a3528d27adb6e218fdc9d1590259dda
-web_search_root: /home/llama/web-search-mcp
-web_search_revision: 441f53d3af51a93d437a43e7bde68e1fd1f8d691
-web_search_repo: https://github.com/itme-brain/web-search-mcp
+  - name: video/fasth3-8-step-v2-i8.rad
+    url: https://huggingface.co/StillDeadcode/fasth3-8-step-v2-i8/resolve/3a4a9fb457092ab53587fcca4a859dae6b26d099/fasth3-8-step-v2-i8.rad
+    sha256: 07656bcdfc8db9b3ec32df5d4ecb2e5ccc2748acb9f4ef0541d86f2721ea1301
+trawlr_root: /home/llama/web-search-mcp
+trawlr_revision: ff46526887c9e40da796aae9a82a2ffe51c209b3
+trawlr_repo: https://github.com/itme-brain/trawlr
+trawlr_rss_feeds:
+  - https://www.france24.com/en/rss
+  - https://feeds.npr.org/1001/rss.xml
+  - https://feeds.skynews.com/feeds/rss/world.xml
+  - https://abcnews.com/abcnews/topstories
+  - https://feeds.bbci.co.uk/news/world/rss.xml
 librechat_root: /home/librechat/LibreChat
 librechat_revision: e8f3be08623663d4ad7f7241e693c94469b63bb0
 librechat_repo: https://github.com/danny-avila/LibreChat.git

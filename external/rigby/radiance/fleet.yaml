@@ -14,22 +14,24 @@ scheduler:
 
 groups:
   media:
-    exclusive: [NoctQ-V4, MiniMax-H3]
+    exclusive: [NoctQ-V4, FastH3]
 
 models:
-  Inkling-2-Mini:
+  Qwen4-35B-A3B:
     pin: true
-    model: /home/llama/models/radiance/text/inkling-2-mini-abliterated-iq4r-v4.rad
+    model: /home/llama/models/radiance/text/qwen4-35b-a3b-uncensored-iq4r-v4.rad
     aliases: [default]
     tp: 1
     cards: [0]
-    max-model-len: 1024000
-    max-num-seqs: 2
+    max-model-len: 1048576
+    max-num-seqs: 1
     max-num-batched-tokens: 2048
     kv-cache-dtype: i8
-    num-speculative-tokens: 7
+    kv-resident: 262144
+    num-speculative-tokens: 2
     draft-window: adaptive
-    reasoning-effort: high
+    checkpoint-slots: 4
+    reasoning-effort-map: {off: none, minimal: low, medium: high, max: xhigh}
 
   NoctQ-V4:
     max-num-seqs: 1
@@ -39,9 +41,10 @@ models:
     cards: [1, 2]
     tp: 2
 
-  MiniMax-H3:
+  FastH3:
+    aliases: [MiniMax-H3]
     max-num-seqs: 1
-    model: /home/llama/models/radiance/video/minimax-h3-i8.rad
+    model: /home/llama/models/radiance/video/fasth3-8-step-v2-i8.rad
     cards: [1, 2]
     tp: 2
     vision-tower-placement: ram
