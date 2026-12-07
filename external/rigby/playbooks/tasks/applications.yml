@@ -353,6 +353,7 @@
     - {src: 'librechat/librechat.service', name: librechat.service}
     - {src: 'open-webui/open-webui.service', name: open-webui.service}
     - {src: 'gateway/llama-gateway.service', name: llama-gateway.service}
+    - {src: 'brave-mcp/brave-mcp.service', name: brave-mcp.service}
     - {src: 'trawlr/trawlr.service', name: trawlr.service}
     - {src: 'trawlr/valkey-snapshot.service', name: trawlr-valkey-snapshot.service}
     - {src: 'trawlr/valkey-snapshot.timer', name: trawlr-valkey-snapshot.timer}

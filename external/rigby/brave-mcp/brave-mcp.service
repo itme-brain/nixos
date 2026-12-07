@@ -1,0 +1,27 @@
+[Unit]
+Description=Brave Search MCP server
+Requires=docker.service
+After=docker.service
+ConditionFileNotEmpty=/home/llama/.config/trawlr/brave-search-api-key
+
+[Service]
+Type=simple
+User=llama
+Group=llama
+ExecStart=/usr/bin/docker run --rm --init --name brave-mcp --network host \
+    --user 1003:1003 --cap-drop ALL --security-opt no-new-privileges:true \
+    --env BRAVE_API_KEY_FILE=/run/secrets/brave_api_key \
+    --env BRAVE_MCP_TRANSPORT=http --env BRAVE_MCP_STATELESS=true \
+    --env BRAVE_MCP_HOST=127.0.0.1 --env BRAVE_MCP_PORT=8007 \
+    --env BRAVE_MCP_ENABLED_TOOLS=brave_llm_context \
+    --env NODE_EXTRA_CA_CERTS=/etc/ssl/certs/rigby-ca.pem \
+    --mount type=bind,source=/home/llama/.config/trawlr/brave-search-api-key,target=/run/secrets/brave_api_key,readonly \
+    --mount type=bind,source=/etc/infra-pki/certs/ca-certificates.crt,target=/etc/ssl/certs/rigby-ca.pem,readonly \
+    docker.io/mcp/brave-search@sha256:f58a5c22c1196ec7bd1ca586ce216f2334fc298550ddcf652c0e8adb6d256d78
+ExecStop=/usr/bin/docker stop --time 15 brave-mcp
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
