@@ -318,11 +318,10 @@ in
 
             "media.videocontrols.picture-in-picture.enabled" = false;
 
-            # VA-API hardware video acceleration
+            # VA-API hardware video acceleration (NVIDIA)
             "media.ffmpeg.vaapi.enabled" = true;
             "media.rdd-ffmpeg.enabled" = true;
-            # NVIDIA: restore for the GTX 1650, which lacks AV1 decode.
-            # "media.av1.enabled" = false;
+            "media.av1.enabled" = false; # GTX 1650 doesn't support AV1 decode
             "gfx.x11-egl.force-enabled" = true;
           };
         };

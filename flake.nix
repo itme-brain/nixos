@@ -29,8 +29,7 @@
       inherit system;
       config = {
         allowUnfree = true;
-        # NVIDIA: restore when switching back to the NVIDIA GPU.
-        # nvidia.acceptLicense = true;
+        nvidia.acceptLicense = true;
       };
       overlays = [
         nur.overlays.default
