@@ -228,7 +228,7 @@
 
 - name: Build Open WebUI with the fixed Brotli decoder
   ansible.builtin.command:
-    argv: [docker, build, -t, 'openwebui-local:v0.13.5-brotli-fixed', .]
+    argv: [docker, build, -t, 'openwebui-local:v0.14.0-brotli-fixed', .]
     chdir: "{{ open_webui_root }}/deployment"
   become_user: openwebui
   changed_when: true

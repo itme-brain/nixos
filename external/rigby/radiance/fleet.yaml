@@ -5,7 +5,8 @@ server:
 
 cards: all
 memory:
-  gpu-headroom-mib: 192
+  queue-reserve: 1
+  gpu-headroom-mib: 96
 
 scheduler:
   warm-up: true
@@ -13,12 +14,26 @@ scheduler:
   drain-timeout: 20m
 
 groups:
+  chat:
+    exclusive: [Qwen4-35B-A3B, Inkling-2-Mini]
   media:
     exclusive: [NoctQ-V4, FastH3]
+  deepseek-vs-qwen:
+    exclusive: [DeepSeek-V4.1-Flash-1214, Qwen4-35B-A3B]
+  deepseek-vs-image:
+    exclusive: [DeepSeek-V4.1-Flash-1214, NoctQ-V4]
+  deepseek-vs-video:
+    exclusive: [DeepSeek-V4.1-Flash-1214, FastH3]
+  deepseek-vs-decisions:
+    exclusive: [DeepSeek-V4.1-Flash-1214, d1-3b]
+  deepseek-vs-inkling:
+    exclusive: [DeepSeek-V4.1-Flash-1214, Inkling-2-Mini]
 
 models:
   Qwen4-35B-A3B:
-    pin: true
+    park: unload
+    override-chat-template: /home/llama/config/chat-templates/qwen3.8-flash-next.jinja
+    pin: false
     model: /home/llama/models/radiance/text/qwen4-35b-a3b-uncensored-iq4r-v4.rad
     aliases: [default]
     tp: 1
@@ -34,6 +49,7 @@ models:
     reasoning-effort-map: {off: none, minimal: low, medium: high, max: xhigh}
 
   NoctQ-V4:
+    park: unload
     max-num-seqs: 1
     flex:
       kv: { min-tokens: 8192 }
@@ -42,18 +58,62 @@ models:
     tp: 2
 
   FastH3:
+    park: unload
+    image-gen-max-pixels: 921600
     aliases: [MiniMax-H3]
     max-num-seqs: 1
     model: /home/llama/models/radiance/video/fasth3-8-step-v2-i8.rad
     cards: [1, 2]
     tp: 2
     vision-tower-placement: ram
-    park: { ram: required, restore: full }
 
+  # d1-3B decision model (POST /v1/systemone), placed beside Qwen4 on card 0 so it never
+  # contends with the media models that swap on cards 1-2. Card map (ROCR order):
+  # 0 = c3:00.0, 1 = 03:00.0, 2 = 83:00.0, 3 = 49:00.0.
+  # Built from LiquidAI/d1-3B@05b80faf with data/recipes/d1-3b-iq8r.recipe (radiance 2.5.0).
   d1-3b:
+    park: unload
     model: /home/llama/models/radiance/decisions/d1-3b-iq8r.rad
     aliases: [d1]
     tp: 1
     cards: [0]
-    pin: true
+    pin: false
     max-model-len: 32768
+
+  Inkling-2-Mini:
+    park: unload
+    model: /home/llama/models/radiance/text/inkling-2-mini-abliterated-iq4r-v4.rad
+    pin: false
+    preload: false
+    tp: 1
+    cards: [0]
+    max-model-len: 200000
+    max-num-seqs: 1
+    max-num-batched-tokens: 2048
+    kv-cache-dtype: i8
+    num-speculative-tokens: 7
+    draft-window: adaptive
+
+  DeepSeek-V4.1-Flash-1214:
+    model: /home/llama/models/radiance/text/deepseek-v4.1-flash-1017-uncensored.rad
+    override-chat-template: /home/llama/config/chat-templates/deepseek-v4.1-flash-1214.jinja
+    pin: false
+    preload: false
+    park: unload
+    tp: 4
+    cards: [0, 1, 2, 3]
+    tp-wire: exact
+    placement: expert_tiered
+    host-pool-mib: 61440
+    ngram-placement: disk
+    vision-tower-placement: ram
+    max-model-len: 65536
+    max-num-seqs: 1
+    max-num-batched-tokens: 4096
+    kv-cache-dtype: fp8
+    num-speculative-tokens: 5
+    dspark-walk: "on"
+    draft-suffix: "on"
+    draft-suffix-max: 5
+    temp: 1.0
+    top-p: 1.0

@@ -1,7 +1,7 @@
 name: open-webui
 services:
   app:
-    image: openwebui-local:v0.13.5-brotli-fixed
+    image: openwebui-local:v0.14.0-brotli-fixed
     pull_policy: never
     user: "${OPENWEBUI_UID}:${OPENWEBUI_GID}"
     init: true
@@ -41,7 +41,7 @@ services:
       ENABLE_OLLAMA_API: "false"
       ENABLE_DIRECT_CONNECTIONS: "false"
       OPENAI_API_BASE_URL: http://172.31.254.1:9333/v1
-      OPENAI_API_CONFIGS: '{"0":{"model_ids":["Qwen4-35B-A3B"]}}'
+      OPENAI_API_CONFIGS: '{"0":{"model_ids":["Qwen4-35B-A3B","Inkling-2-Mini","DeepSeek-V4.1-Flash-1214"]}}'
       DEFAULT_MODELS: Qwen4-35B-A3B
       ENABLE_IMAGE_GENERATION: "true"
       IMAGE_GENERATION_ENGINE: openai

@@ -62,8 +62,9 @@ first makes a consistent database dump with `authentik-dump.service`.
 - SQLite database: `/home/llama/systemone/data/database.sqlite`.
 - Laravel storage: `/home/llama/systemone/storage`.
 - Backend: `127.0.0.1:3090`, reachable only through the local gateway.
-- Inference uses the fleet's `d1-3b` model on `127.0.0.1:9332`, pinned on card 0
-  beside Qwen4. During recovery, restore the locally built artifact at
+- Inference uses the fleet's `d1-3b` model on `127.0.0.1:9332`, on card 0
+  beside Qwen4. DeepSeek TP4 can unload it, and the next decision request
+  loads it again. During recovery, restore the locally built artifact at
   `/home/llama/models/radiance/decisions/d1-3b-iq8r.rad` before starting the fleet.
   The saved key is encrypted in SQLite by Laravel's application key.
 - Logs: `journalctl -u clef-airy` / `docker logs clef-airy`.

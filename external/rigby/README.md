@@ -3,7 +3,7 @@
 The recovery playbook configures Rigby's AI services on Ubuntu 26.04 LTS
 (amd64). Source revisions and model checksums are recorded in
 `playbooks/vars/main.yml`. The fleet and application settings were compared
-with Rigby on 2026-12-06.
+with Rigby on 2026-12-16.
 
 ## Managed configuration
 
@@ -12,14 +12,16 @@ with Rigby on 2026-12-06.
 - AMD 31.60 DKMS driver, 26.14 graphics libraries, and ROCm 10.1 for gfx1201.
 - GPU overdrive enabled, runtime suspend disabled, and all R9700s capped at
   210 W with a −75 mV voltage offset.
-- Radiance 2.5.0, built with ROCm clang and FFmpeg under
-  `/home/llama/servers/radiance/src-v2.5.0` with Rigby's runtime patch.
-  Qwen4-35B-A3B is pinned at TP1 on GPU 0 with a 1,048,576-token context.
-  NoctQ-V4 and FastH3 share GPUs 1 and 2 at TP2 in an exclusive group.
-  FastH3 retains the `MiniMax-H3` API alias, keeps its encoder weights in RAM,
-  and can park between jobs.
-- Open WebUI is the frontend at `ai.ramos.codes`, with Authentik
-  OIDC, Qwen4 chat, NoctQ images, and built-in FastH3 video generation.
+- Radiance 2.9.0, built with ROCm clang and FFmpeg under
+  `/home/llama/servers/radiance/src-v2.9.0`.
+  Qwen4 and Inkling 2 Mini swap on GPU 0, which also serves d1.
+  NoctQ-V4 and FastH3 swap on GPUs 1 and 2 at TP2. FastH3 keeps its
+  `MiniMax-H3` alias and a 921,600-pixel limit.
+  DeepSeek V4.1 Flash 1214 loads on demand at TP4 with 64K context
+  and unloads the other models. Models reload from their containers on demand.
+- Open WebUI 0.14.0 serves Qwen4, Inkling, and DeepSeek behind Authentik OIDC
+  at `ai.ramos.codes`. Qwen4 remains the chat default. NoctQ images and
+  FastH3 video use the existing media connections.
 - Brave MCP for search and Firecrawl Local and MCP for page retrieval.
 - The NGINX gateway serves the frontend, inference, and authenticated MCP on
   port 9331. The private Docker bridge gives Open WebUI access on port 9333,
@@ -88,25 +90,26 @@ read access for the `web-search` group.
    ```
 
 The playbook installs the kernel and driver, reboots if those settings change,
-and builds the application images and Radiance. It downloads Qwen4, NoctQ,
-and FastH3 as needed, starts Open WebUI, restores its settings, and verifies
-the authenticated fleet and private gateway. The model files occupy about
-121 GiB, plus space for builds, container images, and staged restore files.
+and builds the application images and Radiance. It verifies the restored d1
+weights, downloads the other fleet weights as needed, restores Open WebUI
+settings, and verifies the authenticated fleet and private gateway. Allow
+about 400 GiB for model files, plus space for builds, container images,
+and staged downloads or restore files.
 Static networking is applied last and may move the SSH endpoint to
 `192.168.0.23`.
 
-GPU UUIDs default to the three installed cards. For replacement cards, override
+GPU UUIDs default to the four installed cards. For replacement cards, override
 `radiance_gpu_ids` with their comma-separated UUIDs in the intended device order.
-Qwen4 uses the first card. Other deployment overrides
+Other deployment overrides
 can be passed through `ansible-playbook -e @recovery-overrides.yml` from this
 directory. The default reboot behavior is controlled by
 `rigby_reboot_after_kernel_install`.
 
 The playbook applies the encrypted Open WebUI configuration and the
 [Qwen4 model overrides](open-webui/models.json) to new and restored databases.
-The configuration includes the private image and video connections and the
-web search and loader settings. Store updates to the exported configuration
-with SOPS so recovery applies the latest settings.
+Recovery takes the chat allowlist from the playbook and retains the saved private
+image and video connections and web search and loader settings. Store updates to
+those saved settings in the encrypted export.
 
 ## GPU hang diagnostics
 
@@ -137,15 +140,24 @@ data and keys from older archives under `/home/openwebui` to their current paths
 
 ## Model artifacts
 
-The playbook downloads the pinned Qwen4, NoctQ and FastH3 `.rad` files into
-`text/`, `image/` and `video/` under `/home/llama/models/radiance`. It checks
-existing copies against their SHA-256 checksums.
+The playbook downloads the pinned Qwen4, Inkling, DeepSeek, NoctQ, and FastH3
+`.rad` files under `/home/llama/models/radiance` and verifies them with SHA-256.
+DeepSeek 1214 uses the existing `text/deepseek-v4.1-flash-1017-uncensored.rad`
+path on Rigby. Stage the locally converted `decisions/d1-3b-iq8r.rad` in the
+restore archive or on disk before recovery.
+
+Pi lists all three chat models under the `radiance` provider after Home Manager
+activation. Select a model with `/model`, or launch it by ID.
+
+```sh
+pi --provider radiance --model Inkling-2-Mini
+pi --provider radiance --model DeepSeek-V4.1-Flash-1214
+```
 
 ## Deployment files
 
-- `radiance/` and `templates/radiance.service.j2`: fleet settings, runtime
-  patch, GPU tuning, and the recovery unit. The recovery unit incorporates
-  the active settings from the live Radiance drop-ins.
+- `radiance/` and `templates/radiance.service.j2`: fleet settings, chat
+  templates, GPU tuning, and the recovery unit.
 - `open-webui/`: frontend configuration and runtime image build.
 - `brave-mcp/` and `firecrawl/`: web search and page retrieval services.
 - `gateway/`: private inference and frontend gateway configuration and unit.

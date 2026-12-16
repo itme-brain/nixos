@@ -1,4 +1,4 @@
-FROM ghcr.io/open-webui/open-webui:v0.13.5-slim@sha256:f5c36d2d6c39fa6dac100ef6907d741b9571ab3d7be2368a06fa6fc13c35e25f
+FROM ghcr.io/open-webui/open-webui:v0.14.0-slim@sha256:a1f53f3eef2c36ea9881940691eeed6a99fea48288485b78a8d3eba860814a1e
 
 # Pillow's bundled decoder in this image predates the CVE-2026-111497 fix.
 # Keep Pillow's library names and load the fixed Debian libraries shipped in the base image.
