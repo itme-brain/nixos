@@ -38,3 +38,9 @@ creation_rules:
     key_groups:
       - age:
           - *server
+  # Forgejo MCP signing keys. Only the server's nginx resource servers read
+  # them, so they stay server-only like the cameras and searxng tokens.
+  - path_regex: secrets/system/forgejo-mcp-(pi|webui)\.enc$
+    key_groups:
+      - age:
+          - *server
