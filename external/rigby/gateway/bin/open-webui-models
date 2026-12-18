@@ -1,0 +1,54 @@
+#!/usr/bin/python3
+import json
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.request import Request, urlopen
+
+
+def chat_models(cards):
+    models = []
+    for card in cards:
+        # Pi's catalog metadata already identifies the fleet's public chat IDs.
+        # Radiance copies metadata onto aliases, so match the advertised ID.
+        model_id = card["id"]
+        if card.get("metadata", {}).get("pi", {}).get("id") != model_id:
+            continue
+        state = card.get("state")
+        models.append({"id": model_id, "object": "model", "state": state, "loaded": state == "resident"})
+    return {"object": "list", "data": models}
+
+
+class ModelCatalogHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path != "/models":
+            self.send_error(404)
+            return
+
+        request = Request(
+            "http://127.0.0.1:9332/v1/models",
+            headers={"Authorization": "Bearer " + os.environ["RADIANCE_API_KEY"]},
+        )
+        try:
+            with urlopen(request, timeout=3) as response:
+                payload = chat_models(json.load(response)["data"])
+        except (OSError, KeyError, TypeError, ValueError, AttributeError):
+            self.send_error(502, "Radiance model catalog unavailable")
+            return
+
+        body = json.dumps(payload).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_request(self, code="-", size="-"):
+        if str(code) != "200":
+            super().log_request(code, size)
+
+
+if __name__ == "__main__":
+    if not os.environ.get("RADIANCE_API_KEY"):
+        raise SystemExit("RADIANCE_API_KEY is required")
+    ThreadingHTTPServer(("127.0.0.1", 9334), ModelCatalogHandler).serve_forever()

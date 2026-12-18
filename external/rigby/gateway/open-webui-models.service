@@ -1,0 +1,15 @@
+[Unit]
+Description=Radiance chat model catalog for Open WebUI
+After=radiance.service
+
+[Service]
+DynamicUser=yes
+EnvironmentFile=/etc/rigby/ai.env
+ExecStart=/usr/local/sbin/open-webui-models
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

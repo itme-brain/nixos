@@ -76,19 +76,25 @@
   register: radiance_build
   changed_when: "'no work to do' not in radiance_build.stdout"
 
-- name: Check for the restored d1 decision weights
+- name: Check the staged Radiance weights
   ansible.builtin.stat:
-    path: "{{ radiance_weights_dir }}/decisions/d1-3b-iq8r.rad"
+    path: "{{ radiance_weights_dir }}/{{ item.name }}"
     checksum_algorithm: sha256
-  register: rigby_d1_weights
+  loop: "{{ radiance_staged_artifacts }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: radiance_staged_weights
   when: not ansible_check_mode
 
-- name: Require the locally converted d1 weights before recovery
+- name: Require the staged Radiance weights before recovery
   ansible.builtin.assert:
     that:
-      - rigby_d1_weights.stat.isreg | default(false)
-      - rigby_d1_weights.stat.checksum | default('') == '39fefeccfd8021b4d1ab7f77f391b7b7bf504db2c8a0aea3b54003ea1100209f'
-    fail_msg: "Restore the Rigby d1 artifact at {{ radiance_weights_dir }}/decisions/d1-3b-iq8r.rad."
+      - item.stat.isreg | default(false)
+      - item.stat.checksum | default('') == item.item.sha256
+    fail_msg: "Restore the verified Radiance artifact at {{ radiance_weights_dir }}/{{ item.item.name }}."
+  loop: "{{ radiance_staged_weights.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
   when: not ansible_check_mode
 
 - name: Install Radiance chat templates
@@ -177,6 +183,7 @@
     - llama-gateway.service
     - brave-mcp.service
     - radiance.service
+    - open-webui-models.service
     - open-webui.service
     - firecrawl.service
     - clef-airy.service
@@ -194,7 +201,7 @@
   delay: 2
   when: not ansible_check_mode
 
-- name: Restore the saved Open WebUI settings and Qwen4 override
+- name: Restore the saved Open WebUI settings and chat model overrides
   ansible.builtin.command:
     argv:
       - docker
@@ -210,9 +217,11 @@
       {{
         {
           'config': rigby_open_webui_config | combine({
+            'openai.api_base_urls': [rigby_open_webui_chat_url],
+            'models.base_models_cache': false,
             'openai.api_configs': (rigby_open_webui_config['openai.api_configs'] | default({})) | combine({
               '0': ((rigby_open_webui_config['openai.api_configs'] | default({})).get('0', {}))
-                | combine({'model_ids': radiance_chat_models}),
+                | combine({'model_ids': []}),
             }),
             'web.search.brave_search_api_key': rigby_search_secrets.BRAVE_SEARCH_API_KEY,
             'web.loader.firecrawl_api_key': rigby_search_secrets.FIRECRAWL_LOCAL_TOKEN,
@@ -239,6 +248,7 @@
     (rigby_gateway_models.json.data | rejectattr('id', 'equalto', 'default') |
      items2dict(key_name='id', value_name='tp')) ==
     {'Qwen4-35B-A3B': 1, 'Inkling-2-Mini': 1, 'DeepSeek-V4.1-Flash-1214': 4,
+     'DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored': 4,
      'NoctQ-V4': 2, 'FastH3': 2, 'MiniMax-H3': 2, 'd1-3b': 1, 'd1': 1}
   retries: 15
   delay: 2
@@ -260,11 +270,11 @@
      items2dict(key_name='name', value_name='members')) ==
     {'chat': ['Qwen4-35B-A3B', 'Inkling-2-Mini'],
      'media': ['NoctQ-V4', 'FastH3'],
-     'deepseek-vs-qwen': ['DeepSeek-V4.1-Flash-1214', 'Qwen4-35B-A3B'],
-     'deepseek-vs-image': ['DeepSeek-V4.1-Flash-1214', 'NoctQ-V4'],
-     'deepseek-vs-video': ['DeepSeek-V4.1-Flash-1214', 'FastH3'],
-     'deepseek-vs-decisions': ['DeepSeek-V4.1-Flash-1214', 'd1-3b'],
-     'deepseek-vs-inkling': ['DeepSeek-V4.1-Flash-1214', 'Inkling-2-Mini']}
+     'deepseek-vs-qwen': ['DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored', 'Qwen4-35B-A3B'],
+     'deepseek-vs-image': ['DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored', 'NoctQ-V4'],
+     'deepseek-vs-video': ['DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored', 'FastH3'],
+     'deepseek-vs-decisions': ['DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored', 'd1-3b'],
+     'deepseek-vs-inkling': ['DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored', 'Inkling-2-Mini']}
   retries: 30
   delay: 2
   no_log: true
@@ -288,28 +298,39 @@
 
         for name in ('OPENAI_API_KEY', 'IMAGES_OPENAI_API_KEY', 'IMAGES_EDIT_OPENAI_API_KEY'):
             assert not os.environ.get(name)
-        base_url = os.environ['OPENAI_API_BASE_URL']
-        chat_models = set(json.loads(os.environ['OPENAI_API_CONFIGS'])['0']['model_ids'])
-        with urllib.request.urlopen(base_url + '/models', timeout=5) as response:
-            assert chat_models | {'NoctQ-V4', 'FastH3', 'MiniMax-H3'} <= {model['id'] for model in json.load(response)['data']}
+        chat_url = os.environ['OPENAI_API_BASE_URL']
+        media_url = os.environ['IMAGES_OPENAI_API_BASE_URL']
+        with urllib.request.urlopen(media_url + '/models', timeout=5) as response:
+            fleet = json.load(response)['data']
+        chat_ids = {
+            row['id'] for row in fleet
+            if row.get('metadata', {}).get('pi', {}).get('id') == row['id']
+        }
+        assert chat_ids and {'NoctQ-V4', 'FastH3', 'MiniMax-H3'} <= {row['id'] for row in fleet}
+        with urllib.request.urlopen(chat_url + '/models', timeout=5) as response:
+            chat = json.load(response)['data']
+        assert {row['id'] for row in chat} == chat_ids
+        assert all(row['loaded'] is (row['state'] == 'resident') for row in chat)
 
         async def check_saved_connections():
             settings = await Config.get_many(
-                'openai.api_base_urls', 'openai.api_keys', 'openai.api_configs', IMAGE_CONNECTIONS_CONFIG_KEY,
+                'openai.api_base_urls', 'openai.api_keys', 'openai.api_configs', 'models.base_models_cache',
+                IMAGE_CONNECTIONS_CONFIG_KEY,
                 'video_generation.enable', 'video_generation.default_model', VIDEO_CONNECTIONS_CONFIG_KEY,
             )
-            assert chat_models <= set(settings['openai.api_configs']['0']['model_ids'])
+            assert not settings['openai.api_configs']['0'].get('model_ids')
+            assert not settings['models.base_models_cache']
             urls = settings['openai.api_base_urls']
-            assert base_url in urls and not settings['openai.api_keys'][urls.index(base_url)]
+            assert urls == [chat_url] and not any(settings['openai.api_keys'] or [])
             assert any(
-                connection['url'] == base_url and not connection['key']
+                connection['url'] == media_url and not connection['key']
                 and 'NoctQ-V4' in connection['config']['model_ids']
                 and connection['config']['capabilities'].get('image_generation')
                 and connection['config']['capabilities'].get('image_edit')
                 for connection in settings[IMAGE_CONNECTIONS_CONFIG_KEY]
             ), 'The restored Open WebUI image settings must use the private Rigby gateway'
             assert settings['video_generation.enable'] and any(
-                connection['url'] == base_url and not connection['key']
+                connection['url'] == media_url and not connection['key']
                 and connection['config']['auth_type'] == 'none'
                 and connection['config']['enable']
                 and 'MiniMax-H3' in connection['config']['model_ids']

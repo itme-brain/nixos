@@ -19,18 +19,50 @@ groups:
   media:
     exclusive: [NoctQ-V4, FastH3]
   deepseek-vs-qwen:
-    exclusive: [DeepSeek-V4.1-Flash-1214, Qwen4-35B-A3B]
+    exclusive: [DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored, Qwen4-35B-A3B]
   deepseek-vs-image:
-    exclusive: [DeepSeek-V4.1-Flash-1214, NoctQ-V4]
+    exclusive: [DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored, NoctQ-V4]
   deepseek-vs-video:
-    exclusive: [DeepSeek-V4.1-Flash-1214, FastH3]
+    exclusive: [DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored, FastH3]
   deepseek-vs-decisions:
-    exclusive: [DeepSeek-V4.1-Flash-1214, d1-3b]
+    exclusive: [DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored, d1-3b]
   deepseek-vs-inkling:
-    exclusive: [DeepSeek-V4.1-Flash-1214, Inkling-2-Mini]
+    exclusive: [DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored, Inkling-2-Mini]
 
 models:
   Qwen4-35B-A3B:
+    metadata:
+      pi:
+        id: Qwen4-35B-A3B
+        name: Qwen4 35B-A3B
+        reasoning: true
+        input:
+        - text
+        - image
+        # maxTokens: 16384
+        thinkingLevelMap:
+          'off': 'off'
+          minimal: null
+          low: low
+          medium: null
+          high: high
+          xhigh: xhigh
+          max: null
+        compat:
+          supportsDeveloperRole: false
+          supportsStore: false
+          maxTokensField: max_tokens
+          supportsReasoningEffort: true
+          thinkingFormat: chat-template
+          chatTemplateKwargs:
+            enable_thinking:
+              $var: thinking.enabled
+            reasoning_effort:
+              $var: thinking.effort
+              omitWhenOff: true
+            preserve_thinking: true
+        preferred: true
+        defaultThinkingLevel: high
     park: unload
     override-chat-template: /home/llama/config/chat-templates/qwen3.8-flash-next.jinja
     pin: false
@@ -81,6 +113,29 @@ models:
     max-model-len: 32768
 
   Inkling-2-Mini:
+    metadata:
+      pi:
+        id: Inkling-2-Mini
+        name: Inkling 2 Mini
+        reasoning: true
+        input:
+        - text
+        - image
+        # maxTokens: 16384
+        thinkingLevelMap:
+          'off': none
+          minimal: minimal
+          low: low
+          medium: medium
+          high: high
+          xhigh: xhigh
+          max: null
+        compat:
+          supportsDeveloperRole: false
+          supportsStore: false
+          maxTokensField: max_tokens
+          supportsReasoningEffort: true
+          thinkingFormat: openai
     park: unload
     model: /home/llama/models/radiance/text/inkling-2-mini-abliterated-iq4r-v4.rad
     pin: false
@@ -94,8 +149,40 @@ models:
     num-speculative-tokens: 7
     draft-window: adaptive
 
-  DeepSeek-V4.1-Flash-1214:
-    model: /home/llama/models/radiance/text/deepseek-v4.1-flash-1017-uncensored.rad
+  DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored:
+    metadata:
+      pi:
+        id: DeepSeek-V4.1-Flash-1214
+        name: DeepSeek V4.1 Flash 1214 (Ben Carman Uncensored)
+        reasoning: true
+        input:
+        - text
+        - image
+        # maxTokens: 16384
+        thinkingLevelMap:
+          'off': none
+          minimal: null
+          low: low
+          medium: null
+          high: high
+          xhigh: null
+          max: max
+        compat:
+          supportsDeveloperRole: false
+          supportsStore: false
+          maxTokensField: max_tokens
+          supportsReasoningEffort: true
+          thinkingFormat: chat-template
+          chatTemplateKwargs:
+            thinking:
+              $var: thinking.enabled
+            reasoning_effort:
+              $var: thinking.effort
+              omitWhenOff: true
+          requiresReasoningContentOnAssistantMessages: true
+        defaultThinkingLevel: high
+    aliases: [DeepSeek-V4.1-Flash-1214]
+    model: /home/llama/models/radiance/text/deepseek-v4.1-flash-1214-benthecarman-uncensored-iq2xxs-vision-dspark.rad
     override-chat-template: /home/llama/config/chat-templates/deepseek-v4.1-flash-1214.jinja
     pin: false
     preload: false
@@ -107,7 +194,7 @@ models:
     host-pool-mib: 61440
     ngram-placement: disk
     vision-tower-placement: ram
-    max-model-len: 65536
+    max-model-len: 262144
     max-num-seqs: 1
     max-num-batched-tokens: 4096
     kv-cache-dtype: fp8

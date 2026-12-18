@@ -14,6 +14,7 @@ services:
     extra_hosts:
       - host.docker.internal:host-gateway
       - auth.ramos.codes:192.168.0.154
+      - git.ramos.codes:192.168.0.154
     networks:
       default: {}
       rigby-ai:
@@ -40,8 +41,7 @@ services:
       WEBUI_AUTH_COOKIE_SECURE: "true"
       ENABLE_OLLAMA_API: "false"
       ENABLE_DIRECT_CONNECTIONS: "false"
-      OPENAI_API_BASE_URL: http://172.31.254.1:9333/v1
-      OPENAI_API_CONFIGS: '{"0":{"model_ids":["Qwen4-35B-A3B","Inkling-2-Mini","DeepSeek-V4.1-Flash-1214"]}}'
+      OPENAI_API_BASE_URL: http://172.31.254.1:9333/open-webui/v1
       DEFAULT_MODELS: Qwen4-35B-A3B
       ENABLE_IMAGE_GENERATION: "true"
       IMAGE_GENERATION_ENGINE: openai

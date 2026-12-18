@@ -69,23 +69,35 @@ sops updatekeys secrets/system/wifi.yaml
 
 ## Rotate the shared inference API key
 
-Run `just rotate check` to compare the current SOPS key with Rigby,
-the NixOS gateway, and desktop. Run `just rotate` to generate and deploy a
-replacement. The command builds and activates the `server` NixOS
-configuration and briefly restarts Radiance and both Rigby gateways.
-It uses SSH to reach desktop when run from another host. Set
-`NIXOS_DESKTOP_SSH_HOST` if you use a different SSH alias.
-
-The rotation script replaces desktop's `/etc/inference/api-key` atomically,
-with read access for group `ai`. Pi reads the file for inference and web search.
-NixOS manages group membership. `just switch` leaves the file in place.
-Run `just rotate sync-desktop` to deploy the existing key to desktop.
-Open WebUI and LibreChat use the private gateway and need no credential updates.
-Update the key file on other clients from `secrets/system/llama.yaml`
-after the cutover.
+Run `just rotate check` to compare the current SOPS key with Rigby and
+the NixOS gateway. Run `just rotate` to deploy a replacement. This briefly
+restarts Radiance, the Open WebUI catalog and the Rigby gateway. Pi uses Authentik OAuth for
+inference and MCP. Open WebUI uses the private gateway. Keep the internal
+key on the servers.
 
 After verifying all targets, `just rotate` commits only the updated encrypted
 file. The commit stays local. If deployment or the commit fails, rerun
 `just rotate` to finish with the same key. To add a consumer, add it to the
 `consumers` list in `external/rigby/scripts/rotate-inference-key` and define
 its read, apply, and verify functions.
+
+## Forgejo MCP
+
+Pi and Open WebUI share `https://git.ramos.codes/mcp`. Nginx checks the
+active Authentik access token and routes each client to its own resource
+server. Forgejo sees the interactive user. The internal API proxy accepts
+only GET and HEAD. Keep both Authorized Integrations read-only.
+
+| Client | Authentik client ID | Issuer path | SOPS signing key |
+|---|---|---|---|
+| Pi | `ramos-pi` | `/mcp-issuer/pi` | `system/forgejo-mcp-pi.enc` |
+| Open WebUI | `librechat` | `/mcp-issuer/webui` | `system/forgejo-mcp-webui.enc` |
+
+Restore the matching Authentik and Forgejo data with the signing keys. If
+recreating an integration under user settings, use Generic JWT with the
+issuer URL on `https://git.ramos.codes`, the exact client-specific `sub`
+rule from `radiance.js`, and read scopes for repositories, users, issues
+and organizations. Set the generated audience in the corresponding
+Authentik mapping named `Forgejo MCP for <client ID>`. It adds `forgejo_aud`
+to the openid scope for the owner only. Refresh the client session.
+Deleting a Forgejo integration revokes that client independently.

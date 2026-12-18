@@ -179,12 +179,6 @@ in {
         proxy_set_header X-Forwarded-Proto https;
       '';
     };
-    # Native clients retain Bearer-key authentication at the rigby gateway.
-    "^~ /v1/" = {
-      proxyPass = "http://192.168.0.23:9331";
-      proxyWebsockets = true;
-      extraConfig = "proxy_read_timeout 3600s; proxy_buffering off;";
-    };
     "^~ /oauth/" = {
       proxyPass = "http://192.168.0.23:9331";
       proxyWebsockets = true;

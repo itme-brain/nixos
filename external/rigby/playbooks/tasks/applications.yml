@@ -82,7 +82,7 @@
     owner: root
     group: root
     mode: "0755"
-  loop: [ensure-rigby-ai-network, render-rigby-ai-auth]
+  loop: [ensure-rigby-ai-network, render-rigby-ai-auth, open-webui-models]
 
 - name: Install container build contexts
   ansible.builtin.copy:
@@ -248,6 +248,7 @@
   loop:
     - {src: 'open-webui/open-webui.service', name: open-webui.service}
     - {src: 'gateway/llama-gateway.service', name: llama-gateway.service}
+    - {src: 'gateway/open-webui-models.service', name: open-webui-models.service}
     - {src: 'brave-mcp/brave-mcp.service', name: brave-mcp.service}
     - {src: 'firecrawl/firecrawl.service', name: firecrawl.service}
     - {src: 'radiance/r9700-tune.service', name: r9700-tune.service}

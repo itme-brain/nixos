@@ -13,21 +13,6 @@ read_rigby() {
 
 read_edge() { cat "$edge_secret"; }
 
-apply_desktop() {
-    local key directory=/etc/inference candidate
-    IFS= read -r key
-    [[ $key =~ ^[A-Za-z0-9_-]{24,128}$ && ! -L $directory ]]
-    install -d -o root -g root -m 0755 "$directory"
-    candidate=$(mktemp "$directory/.api-key.XXXXXXXX")
-    if ! printf '%s\n' "$key" >"$candidate" ||
-        ! chown root:ai "$candidate" ||
-        ! chmod 0640 "$candidate" ||
-        ! mv -fT -- "$candidate" "$directory/api-key"; then
-        rm -f -- "$candidate"
-        return 1
-    fi
-}
-
 read_keys() {
     IFS= read -r current
     IFS= read -r previous
@@ -70,6 +55,7 @@ fleet_url = "http://127.0.0.1:9332/admin/fleet"
 api_url = "http://127.0.0.1:9331/v1/models"
 assert isinstance(json.loads(request(fleet_url, current))["models"], list)
 assert isinstance(json.loads(request(api_url, current))["data"], list)
+assert json.loads(request("http://127.0.0.1:9334/models", ""))["data"]
 if previous:
     request(fleet_url, previous, expected=401)
     request(api_url, previous, expected=401)
@@ -77,7 +63,15 @@ PY
 
     # Verify the running frontend's keyless route after the gateway reload.
     if [[ $(docker inspect --format '{{.State.Running}}' open-webui-app-1 2>/dev/null) == true ]]; then
-        docker exec open-webui-app-1 python -c 'import urllib.request; urllib.request.urlopen("http://172.31.254.1:9333/v1/models", timeout=5).close()'
+        docker exec -i open-webui-app-1 python - <<'PY' || return
+import json
+import urllib.request
+
+for path in ("v1/models", "open-webui/v1/models"):
+    with urllib.request.urlopen("http://172.31.254.1:9333/" + path, timeout=5) as response:
+        if not json.load(response).get("data"):
+            raise SystemExit(f"Empty model catalog at {path}")
+PY
     fi
 }
 
@@ -99,6 +93,7 @@ apply_rigby() {
     fi
 
     systemctl restart radiance
+    systemctl restart open-webui-models
     systemctl restart llama-gateway
 
     for _ in $(seq 1 60); do
@@ -120,10 +115,11 @@ verify_edge() {
         printf 'The deployed NixOS SOPS secret does not match the expected key.\n' >&2
         return 1
     fi
+    grep -Fqx -f <(printf 'oauth "Bearer %s";\n' "$current") /run/secrets/rendered/radiance-upstream.conf || return 1
     for route in /models /v1/models; do
         status=$(edge_status "$current" "$route") || return
-        if [[ $status != 200 ]]; then
-            printf 'NixOS gateway %s returned HTTP %s for the current key.\n' "$route" "$status" >&2
+        if [[ $status != 401 ]]; then
+            printf 'NixOS gateway %s returned HTTP %s for the internal key, expected 401.\n' "$route" "$status" >&2
             return 1
         fi
         if [[ -n $previous ]]; then
@@ -142,7 +138,6 @@ case "$1" in
   verify-rigby) read_keys; verify_rigby; printf 'Rigby inference and private gateway verified.\n' ;;
   verify-edge) read_keys; verify_edge; printf 'NixOS gateway verified.\n' ;;
   apply-rigby) read_keys; apply_rigby ;;
-  apply-desktop) apply_desktop ;;
   reload-edge) systemctl reload nginx ;;
   *) exit 2 ;;
 esac

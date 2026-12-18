@@ -64,10 +64,15 @@ radiance_repo: https://codeberg.org/StillDeadcode/radiance.git
 radiance_root: /home/llama/servers/radiance/src-v2.9.0
 radiance_fleet_config: /home/llama/servers/radiance/configs/fleet-v2.9.0.yaml
 radiance_gpu_ids: GPU-f5d2ac9c8f8d1a57,GPU-3c962837bd073406,GPU-f383b47876cf382f,GPU-1cf5f95f6a355bf9
-radiance_chat_models: [Qwen4-35B-A3B, Inkling-2-Mini, DeepSeek-V4.1-Flash-1214]
+rigby_open_webui_chat_url: http://172.31.254.1:9333/open-webui/v1
 radiance_rocm_root: /opt/rocm/core-10.1
 radiance_build_jobs: 32
 radiance_weights_dir: /home/llama/models/radiance
+radiance_staged_artifacts:
+  - name: decisions/d1-3b-iq8r.rad
+    sha256: 39fefeccfd8021b4d1ab7f77f391b7b7bf504db2c8a0aea3b54003ea1100209f
+  - name: text/deepseek-v4.1-flash-1214-benthecarman-uncensored-iq2xxs-vision-dspark.rad
+    sha256: c8b21b5ca175022fb949618c444ac10ffe4ba31cb3938b3c70fce68f73e5f046
 radiance_model_artifacts:
   - name: text/qwen4-35b-a3b-uncensored-iq4r-v4.rad
     url: https://huggingface.co/davetha/Qwen4-35B-A3B-Uncensored-Radiance-IQ4R-V4/resolve/7b6df038e8243f207b3dc18af97fcfdc42a244b4/qwen4-35b-a3b-uncensored-iq4r-v4.rad
@@ -75,10 +80,6 @@ radiance_model_artifacts:
   - name: text/inkling-2-mini-abliterated-iq4r-v4.rad
     url: https://huggingface.co/stigma604/inkling-2-mini-abliterated-iq4r-v4-radiance/resolve/bdda4d273509da092d14d18cfc060cae72308dca/inkling-2-mini-abliterated-iq4r-v4.rad
     sha256: baba8e9194f143109ccf32425bd8ea3c0b3b2b44ec4903cf874b71c69f98f48d
-  # Rigby reuses the old 1017 path for the new 1214 weights.
-  - name: text/deepseek-v4.1-flash-1017-uncensored.rad
-    url: https://huggingface.co/AustinM731/deepseek-v4.1-flash-1214-iq2xxs-vision-dspark/resolve/823c96a152179d73bbaeae2f8a4b7858ea5cdf9b/deepseek-v4.1-flash-1214-iq2xxs-vision-dspark.rad
-    sha256: 26f141295a1a387bde1f340619dc26e6404c0cc6e61185e49bf347f25c065bcd
   - name: image/noctq-v4-uncensored-iq8r.rad
     url: https://huggingface.co/StillDeadcode/radiance-noctq-v4-uncensored-iq8r/resolve/4bdda46ba3203ad1e8aa21a922b3c9e280b5607a/noctq-v4-uncensored-iq8r.rad
     sha256: 61d8336bfeb9e0c16dc5497f4a9b9c7ef6e82f539105ffbfce04f61065db1f3c

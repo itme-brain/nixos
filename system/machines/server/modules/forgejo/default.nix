@@ -56,12 +56,23 @@ in
     ];
 
     services.forgejo = {
+      # Temporary security update from Nixpkgs 12d058e186ed. Drop once the pin catches up.
+      package = if versionAtLeast pkgs.unstable.forgejo.version "17.0.4"
+        then pkgs.unstable.forgejo
+        else pkgs.unstable.callPackage (import (pkgs.unstable.path + "/pkgs/by-name/fo/forgejo/generic.nix") {
+            version = "17.0.4";
+            hash = "sha256-VXA++imP5V3GT8isF+8JnISPUO4DGpGLcLUePZNn1yY=";
+            npmDepsHash = "sha256-DpKuQ+jVijX0BdldFjkS+8nseJ5DXR4xw+PHGBwHKLQ=";
+            vendorHash = "sha256-ijZs27g3zv1ND1dcxhEzAZSoZWcOP0OTI7lvqhRNrwA=";
+          }) {};
       enable = true;
       user = "git";
       group = "git";
       stateDir = "/var/lib/forgejo";
 
       settings = {
+        # Forgejo resolves its own MCP issuers to the private gateway.
+        authorized_integration.ALLOWED_DOMAINS = "git.${domain}";
         DEFAULT = {
           APP_NAME = "Git Server";
           APP_SLOGAN = "";

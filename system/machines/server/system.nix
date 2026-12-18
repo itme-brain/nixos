@@ -13,7 +13,9 @@
   in {
     "RTSP_USER" = cameras;
     "RTSP_PASS" = cameras;
-    "LLAMA_API_KEY" = llama // { owner = config.user.name; };
+    "LLAMA_API_KEY" = llama;
+    "forgejo-mcp-pi" = { sopsFile = ../../../secrets/system/forgejo-mcp-pi.enc; format = "binary"; };
+    "forgejo-mcp-webui" = { sopsFile = ../../../secrets/system/forgejo-mcp-webui.enc; format = "binary"; };
     "authentik.env" = {
       sopsFile = ../../../secrets/system/authentik.env;
       format = "dotenv";
@@ -21,13 +23,8 @@
     };
   };
 
-  # API key auth for ai.ramos.codes — nginx validates Bearer token against sops secret
-  sops.templates."nginx-ai-auth.conf" = {
-    content = ''
-      if ($api_key != "${config.sops.placeholder."LLAMA_API_KEY"}") {
-        return 401 '{"error": "Invalid API key"}';
-      }
-    '';
+  sops.templates."radiance-upstream.conf" = {
+    content = ''oauth "Bearer ${config.sops.placeholder."LLAMA_API_KEY"}";'';
     owner = "nginx";
   };
 

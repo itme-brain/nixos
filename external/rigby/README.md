@@ -17,15 +17,18 @@ with Rigby on 2026-12-16.
   Qwen4 and Inkling 2 Mini swap on GPU 0, which also serves d1.
   NoctQ-V4 and FastH3 swap on GPUs 1 and 2 at TP2. FastH3 keeps its
   `MiniMax-H3` alias and a 921,600-pixel limit.
-  DeepSeek V4.1 Flash 1214 loads on demand at TP4 with 64K context
-  and unloads the other models. Models reload from their containers on demand.
+  DeepSeek V4.1 Flash 1214 (BenTheCarman Uncensored) loads on demand at TP4
+  with 256K context and unloads the other models. Clients use the
+  `DeepSeek-V4.1-Flash-1214` alias.
 - Open WebUI 0.14.0 serves Qwen4, Inkling, and DeepSeek behind Authentik OIDC
   at `ai.ramos.codes`. Qwen4 remains the chat default. NoctQ images and
   FastH3 video use the existing media connections.
 - Brave MCP for search and Firecrawl Local and MCP for page retrieval.
 - The NGINX gateway serves the frontend, inference, and authenticated MCP on
   port 9331. The private Docker bridge gives Open WebUI access on port 9333,
-  where the gateway supplies the upstream bearer key.
+  where the gateway supplies the upstream bearer key. Open WebUI discovers
+  chat models on `/open-webui/v1/models`. The catalog uses the public chat IDs
+  declared in Radiance's `metadata.pi.id` and marks resident models as Loaded.
 - Host/container CA policy, Docker CE, application users, permissions,
   systemd startup, and static networking.
 
@@ -39,7 +42,7 @@ provider with the `librechat` slug and the
 
 The controller reads the existing SOPS files with `sudo -n sops`:
 
-- `secrets/system/llama.yaml`: the shared inference and MCP API key.
+- `secrets/system/llama.yaml`: the internal inference and web search API key.
 - `secrets/system/authentik.env` contains Open WebUI's OIDC client secret
   under `LIBRECHAT_OIDC_SECRET`.
 - `secrets/system/rigby.yaml` contains `BRAVE_SEARCH_API_KEY` and
@@ -90,9 +93,9 @@ read access for the `web-search` group.
    ```
 
 The playbook installs the kernel and driver, reboots if those settings change,
-and builds the application images and Radiance. It verifies the restored d1
-weights, downloads the other fleet weights as needed, restores Open WebUI
-settings, and verifies the authenticated fleet and private gateway. Allow
+and builds the application images and Radiance. It verifies the staged DeepSeek
+and d1 weights, downloads the other fleet weights as needed, restores Open
+WebUI settings, and verifies the authenticated fleet and private gateway. Allow
 about 400 GiB for model files, plus space for builds, container images,
 and staged downloads or restore files.
 Static networking is applied last and may move the SSH endpoint to
@@ -106,9 +109,9 @@ directory. The default reboot behavior is controlled by
 `rigby_reboot_after_kernel_install`.
 
 The playbook applies the encrypted Open WebUI configuration and the
-[Qwen4 model overrides](open-webui/models.json) to new and restored databases.
-Recovery takes the chat allowlist from the playbook and retains the saved private
-image and video connections and web search and loader settings. Store updates to
+[chat model overrides](open-webui/models.json) to new and restored databases.
+Recovery configures live chat discovery and retains the saved private image
+and video connections and web search and loader settings. Store updates to
 those saved settings in the encrypted export.
 
 ## GPU hang diagnostics
@@ -140,11 +143,14 @@ data and keys from older archives under `/home/openwebui` to their current paths
 
 ## Model artifacts
 
-The playbook downloads the pinned Qwen4, Inkling, DeepSeek, NoctQ, and FastH3
+The playbook downloads the pinned Qwen4, Inkling, NoctQ, and FastH3
 `.rad` files under `/home/llama/models/radiance` and verifies them with SHA-256.
-DeepSeek 1214 uses the existing `text/deepseek-v4.1-flash-1017-uncensored.rad`
-path on Rigby. Stage the locally converted `decisions/d1-3b-iq8r.rad` in the
-restore archive or on disk before recovery.
+Keep the following files in the backup and stage them at their paths under
+`/home/llama/models/radiance` before recovery, either through the restore
+archive or directly on disk.
+
+- `text/deepseek-v4.1-flash-1214-benthecarman-uncensored-iq2xxs-vision-dspark.rad`
+- `decisions/d1-3b-iq8r.rad`
 
 Pi lists all three chat models under the `radiance` provider after Home Manager
 activation. Select a model with `/model`, or launch it by ID.
