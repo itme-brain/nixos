@@ -66,7 +66,13 @@ in
         --delete \
         --chmod=u+w \
         --exclude-from=${./agent}/.gitignore \
+        --exclude=auth.json \
         ${./agent}/ "$agentDir"/
+      # auth.json holds the live OAuth tokens, so the sync above excludes it.
+      # Seed the empty placeholder only on a fresh profile.
+      if [ ! -e "$agentDir/auth.json" ]; then
+        run ${pkgs.coreutils}/bin/install -m 600 ${./agent}/auth.json "$agentDir/auth.json"
+      fi
       run ${pkgs.coreutils}/bin/install -m 644 ${piSettings} "$agentDir/settings.json"
       run chmod -R u+w "$agentDir"
       if [ -f "$agentDir/auth.json" ]; then
