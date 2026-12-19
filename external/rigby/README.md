@@ -122,7 +122,7 @@ To capture a crash dump of a hang, run
 
 - `radiance/`: fleet config, chat templates, GPU tuning
 - `open-webui/`: image build, model overrides, settings restore
-- `airy/`, `crawl4ai/`, `trawlr/`, `brave-mcp/`, `firecrawl/`: services
+- `airy/`, `brave-mcp/`, `firecrawl/`: services
 - `gateway/`: NGINX gateway
 - `security/`: CA trust policy
 - `templates/`: systemd units, environments, apt sources, networking
