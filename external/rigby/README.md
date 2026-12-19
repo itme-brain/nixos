@@ -21,7 +21,7 @@ Models (card numbers in ROCm order):
 | Model | Cards | Notes |
 |---|---|---|
 | Muse Glimmer 1.5 | 0, 3 | Default chat model. Swaps with Qwen4. |
-| Qwen4 35B-A3B | 0, 3 | Doesn't load on Radiance 2.10.1 (upstream PR #1338). |
+| Qwen4 35B-A3B | 0, 3 | Swaps with Glimmer. Needs `radiance/patches/` until the next Radiance release. |
 | d1-3b | 0 | Clef Airy decisions |
 | NoctQ-V4 | 1 | Images. Swaps with FastH3. |
 | FastH3 | 1, 2 | Video, 8-step MiniMax-H3 (alias `MiniMax-H3`). Open WebUI default is 1024×576, 6 s. |

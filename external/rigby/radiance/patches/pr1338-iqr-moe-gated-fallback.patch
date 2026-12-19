@@ -1,0 +1,103 @@
+diff --git a/arch/common/rad_block_moe_q.h b/arch/common/rad_block_moe_q.h
+index 950cb765e..6096637c1 100644
+--- a/arch/common/rad_block_moe_q.h
++++ b/arch/common/rad_block_moe_q.h
+@@ -1916,12 +1916,15 @@ inline int MoeQ::declare(RadBuilder* b, Names& nm, const Geom& geom, int l,
+     };
+     /* When the engine is deterministic, ask the IQR kernel for the one-token accumulation at
+      * every decode length (moe_iqr_launch's dot_wide). Absent, the fast forms stay, and a schema
+-     * dump (which is not an engine) declares the op it always has. */
++     * dump (which is not an engine) declares the op it always has. An `optional` probe returns
++     * RAD_NULL_HANDLE, leaving no miss, when no device kernel takes the encoding or backend. */
+     auto decl_q = [&](const char* op, const RadParam* p, int n,
+-                      const std::vector<rad_weight>& tab) {
++                      const std::vector<rad_weight>& tab, bool optional = false) {
+         std::vector<RadParam> ps(p, p + n);
+         if (rad_deterministic_on()) ps.push_back(RAD_INT("dot_wide", 1));
+-        return rad_decl_op(b, op, ps.data(), (int)ps.size(), tab.data(), (int)tab.size());
++        return optional
++            ? rad_decl_op_optional(b, op, ps.data(), (int)ps.size(), tab.data(), (int)tab.size())
++            : rad_decl_op(b, op, ps.data(), (int)ps.size(), tab.data(), (int)tab.size());
+     };
+     /* One GEMM a projection a cohort, over that cohort's window of the routing counts: `n_expert` is
+      * the window's length and the issue passes its slice of `w.eoff` (as the protected experts' pair
+@@ -1986,8 +1989,12 @@ inline int MoeQ::declare(RadBuilder* b, Names& nm, const Geom& geom, int l,
+     /* Fused routed gate_up + SiLU + FWHT-128 + int8 quantisation (moe_gemm_q_gated) when a single
+      * two-class i8a8h cohort has no bias, no clamps, no protected experts, and 128-aligned width.
+      * Eliminates the intermediate bf16 plane write/read and the gated_had_quant_i8g launch; unfused
+-     * op_gu + gq_exp stay declared for fallback (CPU tail, ckpt_cut split, or non-supporting lib). */
+-    if (cohorts.size() == 1 && cohorts[0].len >= 2 && ncls == 2 && !c.cyclic6 && prot.empty() && gu == 2 &&
++     * op_gu + gq_exp stay declared for fallback (CPU tail, ckpt_cut split, or non-supporting lib).
++     * The kernel reads plain rotated int8 only (fmt 10: codes + a bf16 scale a group): the IQR
++     * trellis form (fmt 11) also says "i8a8h" but no layout hook of the fused op reads it, and
++     * rad_op_declared() only knows that a library registers the op, so the encoding is tested here. */
++    if (cohorts.size() == 1 && cohorts[0].len >= 2 && cohorts[0].s[0].f == 10 && ncls == 2 &&
++        !c.cyclic6 && prot.empty() && gu == 2 &&
+         !src.experts_gate_up_bias && !down_codebook_fp8 && a8 && rot && dn_g == RAD_SCALE_GROUP &&
+         (wq[0] % RAD_SCALE_GROUP) == 0 && (wq[1] % RAD_SCALE_GROUP) == 0 &&
+         !std::strcmp(gact, "silu") && c.swiglu_limit == 0.0 && c.swiglu_step == 0 &&
+@@ -2003,7 +2010,7 @@ inline int MoeQ::declare(RadBuilder* b, Names& nm, const Geom& geom, int l,
+                                     RAD_STR("a_order", "token"), RAD_STR("dtype", dtype),
+                                     RAD_INT("N_odd", gu * wq[1]), RAD_INT("K_odd", g.n_embd),
+                                     RAD_INT("parts", gu), RAD_INT("a_group", gin_g) };
+-            rad_op hg = decl_q("moe_gemm_q_gated", pg, (int)(sizeof pg / sizeof *pg), tab);
++            rad_op hg = decl_q("moe_gemm_q_gated", pg, (int)(sizeof pg / sizeof *pg), tab, true);
+             if (hg) op_gu_gated = rw(b, hg, {gin_q, gin_s, w.sorted, w.eoff},
+                                      {down_eff.cq(), down_eff.cs()});
+         }
+diff --git a/tests/build_test.cpp b/tests/build_test.cpp
+index 68a3db280..f9d7589ae 100644
+--- a/tests/build_test.cpp
++++ b/tests/build_test.cpp
+@@ -1924,6 +1924,51 @@ TEST(a_two_plane_weight_needs_a_kernel_that_joins_its_planes) {
+     }
+ }
+ 
++/* A fused op whose device kernels cannot read a weight's stored form (here a two-plane weight that
++ * only the host kernel reads) is declined when declared optionally: no handle, no miss and no
++ * error, so the plugin's unfused ops read the weight instead. Declared plainly, the same op
++ * records the device miss that stops the engine at bringup. */
++TEST(an_optional_op_the_device_kernel_cannot_read_is_declined_without_a_miss) {
++    NEED_EXTRA(reg)
++    auto sources = [](const std::string& name, const Program&, WeightSource* out) -> int {
++        if (name != "w.q") return RAD_E_NOTFOUND;
++        out->enc = rad_enc_affine(RAD_F8E4M3, RAD_F32, 128, 128);
++        out->rank = 2;
++        out->shape[0] = 256;
++        out->shape[1] = 256;
++        return RAD_OK;
++    };
++    RadWeightDecl d{};
++    d.dtype = RAD_F8E4M3;
++    d.rank = 2;
++    d.shape[0] = 256;
++    d.shape[1] = 256;
++    d.access = RAD_ACCESS_PER_TOKEN;
++    d.group = rad_group_layer(0);
++    const RadParam p[] = { RAD_RANGE("M", 17, 64), RAD_INT("N", 256), RAD_INT("K", 256),
++                           RAD_STR("dtype", "bf16") };
++    {
++        Builder b(reg, make_meta(), make_ctx());
++        b.set_sources(sources);
++        const rad_weight w = b.decl_weight("w.q", &d);
++        CHECK_EQ(b.decl_op("t_lay", p, 4, &w, 1, /*optional=*/true), RAD_NULL_HANDLE);
++        CHECK(b.program().misses.empty());
++        CHECK(b.program().ops.back().optional_declined);
++        CHECK(b.program().ops.back().weights.empty());
++        CHECK(b.errors().empty());
++    }
++    {
++        Builder b(reg, make_meta(), make_ctx());
++        b.set_sources(sources);
++        const rad_weight w = b.decl_weight("w.q", &d);
++        CHECK(b.decl_op("t_lay", p, 4, &w, 1) != RAD_NULL_HANDLE);
++        bool named = false;
++        for (const Program::Miss& m : b.program().misses)
++            if (m.domain == RAD_DOMAIN_DEVICE && m.op == "t_lay") named = true;
++        CHECK(named);
++    }
++}
++
+ /* A kernel that reads a weight's stored bytes without interpreting them (libr4d's prefetch into
+  * the cache) answers RAD_LAYOUT_ANY: it takes the form another kernel chose, declared before it or
+  * after, and claims none, so it never conflicts; a weight only it reads is stored as it is. */

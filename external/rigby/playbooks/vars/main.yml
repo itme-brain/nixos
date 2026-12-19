@@ -64,6 +64,7 @@ docker_key_path: /etc/apt/keyrings/docker.asc
 radiance_revision: fb0b4a3cfdf4f810592f1bdb3d02dd1f10fa8949
 radiance_repo: https://codeberg.org/StillDeadcode/radiance.git
 radiance_root: /home/llama/servers/radiance/src-v2.10.1
+radiance_patches_dir: /home/llama/servers/radiance/patches
 radiance_fleet_config: /home/llama/servers/radiance/configs/fleet-v2.10.1.yaml
 radiance_gpu_ids: GPU-f5d2ac9c8f8d1a57,GPU-3c962837bd073406,GPU-f383b47876cf382f,GPU-1cf5f95f6a355bf9
 rigby_open_webui_chat_url: http://172.31.254.1:9333/open-webui/v1

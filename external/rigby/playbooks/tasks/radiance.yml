@@ -33,10 +33,35 @@
     version: "{{ radiance_revision }}"
     recursive: true
     update: true
-    force: false
+    force: true
   become_user: llama
   register: radiance_source
   when: radiance_checkout.stdout != radiance_revision
+
+- name: Install the local Radiance patches
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../radiance/patches/"
+    dest: "{{ radiance_patches_dir }}/"
+    owner: llama
+    group: llama
+    mode: '0644'
+
+- name: Apply the local Radiance patches
+  ansible.builtin.shell: |
+    set -eu
+    for p in "{{ radiance_patches_dir }}"/*.patch; do
+      if git -C "{{ radiance_root }}" apply --reverse --check "$p" 2>/dev/null; then
+        continue
+      fi
+      git -C "{{ radiance_root }}" apply "$p"
+      echo "applied $p"
+    done
+  args:
+    executable: /bin/bash
+  become_user: llama
+  register: radiance_patches
+  changed_when: "'applied' in radiance_patches.stdout"
+  when: not ansible_check_mode
 
 - name: Check whether Radiance is already built
   ansible.builtin.stat:
