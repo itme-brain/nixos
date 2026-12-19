@@ -15,11 +15,11 @@ scheduler:
 
 groups:
   media:
-    exclusive: [NoctQ-V4, MiniMax-H3]
+    exclusive: [NoctQ-V4, FastH3]
   deepseek-vs-image:
     exclusive: [DeepSeek-V4.1-Flash-1214, NoctQ-V4]
   deepseek-vs-video:
-    exclusive: [DeepSeek-V4.1-Flash-1214, MiniMax-H3]
+    exclusive: [DeepSeek-V4.1-Flash-1214, FastH3]
   deepseek-vs-decisions:
     exclusive: [DeepSeek-V4.1-Flash-1214, d1-3b]
   deepseek-vs-glimmer:
@@ -40,11 +40,12 @@ models:
     tp: 1
 
   # Swaps with NoctQ-V4 on GPUs 1 and 2; only one of the two is resident.
-  MiniMax-H3:
+  FastH3:
     park: unload
     image-gen-max-pixels: 921600
+    aliases: [MiniMax-H3]
     max-num-seqs: 1
-    model: /home/llama/models/radiance/video/minimax-h3-i8.rad
+    model: /home/llama/models/radiance/video/fasth3-8-step-v2-i8.rad
     cards: [1, 2]
     tp: 2
     vision-tower-placement: ram

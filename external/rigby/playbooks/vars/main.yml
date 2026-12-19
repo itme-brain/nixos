@@ -84,9 +84,9 @@ radiance_model_artifacts:
   - name: image/noctq-v4-uncensored-iq8r.rad
     url: https://huggingface.co/StillDeadcode/radiance-noctq-v4-uncensored-iq8r/resolve/4bdda46ba3203ad1e8aa21a922b3c9e280b5607a/noctq-v4-uncensored-iq8r.rad
     sha256: 61d8336bfeb9e0c16dc5497f4a9b9c7ef6e82f539105ffbfce04f61065db1f3c
-  - name: video/minimax-h3-i8.rad
-    url: https://huggingface.co/StillDeadcode/minimax-h3-i8/resolve/f56509717d907db91e430788f7730bb149557c91/minimax-h3-i8.rad
-    sha256: 911106e5ed78584973716d8d6477e6b62a3528d27adb6e218fdc9d1590259dda
+  - name: video/fasth3-8-step-v2-i8.rad
+    url: https://huggingface.co/StillDeadcode/fasth3-8-step-v2-i8/resolve/3a4a9fb457092ab53587fcca4a859dae6b26d099/fasth3-8-step-v2-i8.rad
+    sha256: 07656bcdfc8db9b3ec32df5d4ecb2e5ccc2748acb9f4ef0541d86f2721ea1301
 rigby_video_model: MiniMax-H3
 open_webui_root: /var/lib/openwebui
 rigby_nginx_image: nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
