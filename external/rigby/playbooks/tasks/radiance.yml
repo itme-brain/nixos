@@ -251,8 +251,8 @@
           'config': rigby_open_webui_config | combine({
             'openai.api_base_urls': [rigby_open_webui_chat_url],
             'models.base_models_cache': false,
-            'ui.default_models': 'Muse-Glimmer-1.5',
-            'ui.default_pinned_models': 'Muse-Glimmer-1.5,DeepSeek-V4.1-Flash-1214',
+            'ui.default_models': 'Qwen4-35B-A3B',
+            'ui.default_pinned_models': 'Qwen4-35B-A3B,Muse-Glimmer-1.5,DeepSeek-V4.1-Flash-1214',
             'openai.api_configs': (rigby_open_webui_config['openai.api_configs'] | default({})) | combine({
               '0': ((rigby_open_webui_config['openai.api_configs'] | default({})).get('0', {}))
                 | combine({'model_ids': []}),

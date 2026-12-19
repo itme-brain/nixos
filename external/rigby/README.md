@@ -20,8 +20,8 @@ Models (card numbers in ROCm order):
 
 | Model | Cards | Notes |
 |---|---|---|
-| Muse Glimmer 1.5 | 0, 3 | Default chat model. Swaps with Qwen4. |
-| Qwen4 35B-A3B | 0, 3 | Swaps with Glimmer. Needs `radiance/patches/` until the next Radiance release. |
+| Qwen4 35B-A3B | 0, 3 | Default chat model. Swaps with Glimmer. Needs `radiance/patches/` until the next Radiance release. |
+| Muse Glimmer 1.5 | 0, 3 | Swaps with Qwen4. |
 | d1-3b | 0 | Clef Airy decisions |
 | NoctQ-V4 | 1 | Images. Swaps with FastH3. |
 | FastH3 | 1, 2 | Video, 8-step MiniMax-H3 (alias `MiniMax-H3`). Open WebUI default is 1024×576, 6 s. |
@@ -66,6 +66,7 @@ Logs: `journalctl -u radiance`.
 Pi lists the chat models under the `radiance` provider:
 
 ```sh
+pi --provider radiance --model Qwen4-35B-A3B
 pi --provider radiance --model Muse-Glimmer-1.5
 pi --provider radiance --model DeepSeek-V4.1-Flash-1214
 ```

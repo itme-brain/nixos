@@ -87,7 +87,6 @@ models:
           maxTokensField: max_tokens
           supportsReasoningEffort: true
           thinkingFormat: openai
-    aliases: [default]
     model: /home/llama/models/radiance/text/muse-glimmer-1.5-30b-abliterated-iq8r.rad
     park: unload
     pin: false
@@ -135,6 +134,7 @@ models:
             preserve_thinking: true
         preferred: true
         defaultThinkingLevel: high
+    aliases: [default]
     park: unload
     override-chat-template: /home/llama/config/chat-templates/qwen3.8-flash-next.jinja
     pin: false
