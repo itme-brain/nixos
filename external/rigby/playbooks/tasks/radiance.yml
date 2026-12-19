@@ -256,8 +256,8 @@
     rigby_gateway_models.status == 200 and
     (rigby_gateway_models.json.data | rejectattr('id', 'equalto', 'default') |
      items2dict(key_name='id', value_name='tp')) ==
-    {'Muse-Glimmer-1.5': 2, 'DeepSeek-V4.1-Flash-1214': 4,
-     'NoctQ-V4': 1, 'LTX-2.5': 1, 'd1-3b': 1, 'd1': 1}
+    {'Muse-Glimmer-1.5': 2, 'Qwen4-35B-A3B': 2, 'DeepSeek-V4.1-Flash-1214': 4,
+     'NoctQ-V4': 1, 'MiniMax-H3': 2, 'd1-3b': 1, 'd1': 1}
   retries: 15
   delay: 2
   no_log: true
@@ -276,9 +276,12 @@
     (rigby_fleet.json.models | selectattr('pinned', 'equalto', true) | list | length) == 0 and
     (rigby_fleet.json.groups | selectattr('kind', 'equalto', 'exclusive') |
      items2dict(key_name='name', value_name='members')) ==
-    {'deepseek-vs-glimmer': ['DeepSeek-V4.1-Flash-1214', 'Muse-Glimmer-1.5'],
+    {'media': ['NoctQ-V4', 'MiniMax-H3'],
+     'deepseek-vs-glimmer': ['DeepSeek-V4.1-Flash-1214', 'Muse-Glimmer-1.5'],
+     'deepseek-vs-qwen': ['DeepSeek-V4.1-Flash-1214', 'Qwen4-35B-A3B'],
+     'qwen-vs-glimmer': ['Qwen4-35B-A3B', 'Muse-Glimmer-1.5'],
      'deepseek-vs-image': ['DeepSeek-V4.1-Flash-1214', 'NoctQ-V4'],
-     'deepseek-vs-video': ['DeepSeek-V4.1-Flash-1214', 'LTX-2.5'],
+     'deepseek-vs-video': ['DeepSeek-V4.1-Flash-1214', 'MiniMax-H3'],
      'deepseek-vs-decisions': ['DeepSeek-V4.1-Flash-1214', 'd1-3b']}
   retries: 30
   delay: 2
@@ -311,7 +314,7 @@
             row['id'] for row in fleet
             if row.get('metadata', {}).get('pi', {}).get('id') == row['id']
         }
-        assert chat_ids and {'NoctQ-V4', 'LTX-2.5'} <= {row['id'] for row in fleet}
+        assert chat_ids and {'NoctQ-V4', 'MiniMax-H3'} <= {row['id'] for row in fleet}
         with urllib.request.urlopen(chat_url + '/models', timeout=5) as response:
             chat = json.load(response)['data']
         assert {row['id'] for row in chat} == chat_ids
@@ -338,10 +341,10 @@
                 connection['url'] == media_url and not connection['key']
                 and connection['config']['auth_type'] == 'none'
                 and connection['config']['enable']
-                and 'LTX-2.5' in connection['config']['model_ids']
-                and settings['video_generation.default_model'] == f"{connection['id']}:LTX-2.5"
+                and 'MiniMax-H3' in connection['config']['model_ids']
+                and settings['video_generation.default_model'] == f"{connection['id']}:MiniMax-H3"
                 for connection in settings[VIDEO_CONNECTIONS_CONFIG_KEY]
-            ), 'The restored Open WebUI video settings must use LTX-2.5 on the private Rigby gateway'
+            ), 'The restored Open WebUI video settings must use MiniMax-H3 on the private Rigby gateway'
 
         asyncio.run(check_saved_connections())
     chdir: "{{ open_webui_root }}"

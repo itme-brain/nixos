@@ -78,13 +78,15 @@ radiance_staged_artifacts:
   - name: text/deepseek-v4.1-flash-1214-benthecarman-uncensored-iq2xxs-vision-dspark.rad
     sha256: c8b21b5ca175022fb949618c444ac10ffe4ba31cb3938b3c70fce68f73e5f046
 radiance_model_artifacts:
+  - name: text/qwen4-35b-a3b-uncensored-iq4r-v4.rad
+    url: https://huggingface.co/davetha/Qwen4-35B-A3B-Uncensored-Radiance-IQ4R-V4/resolve/7b6df038e8243f207b3dc18af97fcfdc42a244b4/qwen4-35b-a3b-uncensored-iq4r-v4.rad
+    sha256: 4fd31bc8acc51bae27123b3f3bb301807ed1568717dbe4bdc230a4ff87703095
   - name: image/noctq-v4-uncensored-iq8r.rad
     url: https://huggingface.co/StillDeadcode/radiance-noctq-v4-uncensored-iq8r/resolve/4bdda46ba3203ad1e8aa21a922b3c9e280b5607a/noctq-v4-uncensored-iq8r.rad
     sha256: 61d8336bfeb9e0c16dc5497f4a9b9c7ef6e82f539105ffbfce04f61065db1f3c
-  - name: video/ltx-2.5-distilled-iq8r.rad
-    url: https://huggingface.co/StillDeadcode/radiance-ltx-2.5-distilled-iq8r/resolve/846ac91e0bf85d2c1c72d67eeb08525d767ca691/ltx-2.5-distilled-iq8r.rad
-    sha256: 308e7bcd2b88c352118eeebd5803827158819e960dc371b9c2a8a86ae45f1db1
-    huggingface_auth: true
-rigby_video_model: LTX-2.5
+  - name: video/minimax-h3-i8.rad
+    url: https://huggingface.co/StillDeadcode/minimax-h3-i8/resolve/f56509717d907db91e430788f7730bb149557c91/minimax-h3-i8.rad
+    sha256: 911106e5ed78584973716d8d6477e6b62a3528d27adb6e218fdc9d1590259dda
+rigby_video_model: MiniMax-H3
 open_webui_root: /var/lib/openwebui
 rigby_nginx_image: nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3

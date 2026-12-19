@@ -15,14 +15,16 @@ with Rigby on 2026-12-16.
 - Radiance 2.10.1, built with ROCm clang and FFmpeg under
   `/home/llama/servers/radiance/src-v2.10.1`.
   Muse Glimmer 1.5 runs at TP2 on GPUs 0 and 3 with a
-  1,048,576-token context. GPU 0 also serves d1.
-  NoctQ-V4 runs at TP1 on GPU 1 and LTX-2.5 Distilled runs alongside it at
-  TP1 on GPU 2, with its text encoder in host RAM.
+  1,048,576-token context. Qwen4 35B-A3B swaps with it on the same GPUs,
+  also at TP2. GPU 0 also serves d1.
+  NoctQ-V4 runs at TP1 on GPU 1 and swaps with MiniMax-H3, which runs at
+  TP2 on GPUs 1 and 2 with a 921,600-pixel limit and its text encoder in
+  host RAM.
   DeepSeek V4.1 Flash 1214 loads on demand at TP4
   with 256K context and unloads the other models.
-- Open WebUI 0.14.0 serves Glimmer and DeepSeek behind Authentik OIDC
+- Open WebUI 0.14.0 serves Glimmer, Qwen4, and DeepSeek behind Authentik OIDC
   at `ai.ramos.codes`. Glimmer is the chat default. NoctQ images and
-  LTX-2.5 video use the existing media connections.
+  MiniMax-H3 video use the existing media connections.
 - Brave MCP for search and Firecrawl Local and MCP for page retrieval.
 - The NGINX gateway serves the frontend, inference, and authenticated MCP on
   port 9331. The private Docker bridge gives Open WebUI access on port 9333,
@@ -111,8 +113,8 @@ directory. The default reboot behavior is controlled by
 The playbook applies the encrypted Open WebUI configuration and the
 [chat model overrides](open-webui/models.json) to new and restored databases.
 Recovery configures live chat discovery and retains the saved private image
-and video connections and web search and loader settings. It selects LTX-2.5
-for new videos, with a 1024×576 five-second default. Store other updates to
+and video connections and web search and loader settings. It selects MiniMax-H3
+for new videos, with a 1024×576 six-second default. Store other updates to
 those saved settings in the encrypted export.
 
 ## GPU hang diagnostics
@@ -156,7 +158,7 @@ The playbook installs `/etc/rigby/huggingface.token` for `llama` with mode
 `0600`. Set `HF_TOKEN_PATH=/etc/rigby/huggingface.token` when running Hugging
 Face download commands as `llama`.
 
-The playbook downloads the pinned NoctQ and LTX-2.5
+The playbook downloads the pinned Qwen4, NoctQ, and MiniMax-H3
 `.rad` files under `/home/llama/models/radiance` and verifies them with SHA-256.
 Keep the following files in the backup and stage them at their paths under
 `/home/llama/models/radiance` before recovery, either through the restore
@@ -166,11 +168,12 @@ archive or directly on disk.
 - `text/deepseek-v4.1-flash-1214-benthecarman-uncensored-iq2xxs-vision-dspark.rad`
 - `decisions/d1-3b-iq8r.rad`
 
-Pi lists both chat models under the `radiance` provider after Home Manager
+Pi lists the chat models under the `radiance` provider after Home Manager
 activation. Select a model with `/model`, or launch it by ID.
 
 ```sh
 pi --provider radiance --model Muse-Glimmer-1.5
+pi --provider radiance --model Qwen4-35B-A3B
 pi --provider radiance --model DeepSeek-V4.1-Flash-1214
 ```
 

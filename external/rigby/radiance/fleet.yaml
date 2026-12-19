@@ -14,14 +14,20 @@ scheduler:
   drain-timeout: 20m
 
 groups:
+  media:
+    exclusive: [NoctQ-V4, MiniMax-H3]
   deepseek-vs-image:
     exclusive: [DeepSeek-V4.1-Flash-1214, NoctQ-V4]
   deepseek-vs-video:
-    exclusive: [DeepSeek-V4.1-Flash-1214, LTX-2.5]
+    exclusive: [DeepSeek-V4.1-Flash-1214, MiniMax-H3]
   deepseek-vs-decisions:
     exclusive: [DeepSeek-V4.1-Flash-1214, d1-3b]
   deepseek-vs-glimmer:
     exclusive: [DeepSeek-V4.1-Flash-1214, Muse-Glimmer-1.5]
+  deepseek-vs-qwen:
+    exclusive: [DeepSeek-V4.1-Flash-1214, Qwen4-35B-A3B]
+  qwen-vs-glimmer:
+    exclusive: [Qwen4-35B-A3B, Muse-Glimmer-1.5]
 
 models:
   NoctQ-V4:
@@ -33,12 +39,14 @@ models:
     cards: [1]
     tp: 1
 
-  LTX-2.5:
+  # Swaps with NoctQ-V4 on GPUs 1 and 2; only one of the two is resident.
+  MiniMax-H3:
     park: unload
+    image-gen-max-pixels: 921600
     max-num-seqs: 1
-    model: /home/llama/models/radiance/video/ltx-2.5-distilled-iq8r.rad
-    cards: [2]
-    tp: 1
+    model: /home/llama/models/radiance/video/minimax-h3-i8.rad
+    cards: [1, 2]
+    tp: 2
     vision-tower-placement: ram
 
   # d1-3B decision model (POST /v1/systemone), placed on card 0 so it never
@@ -92,6 +100,56 @@ models:
     kv-cache-dtype: i8
     num-speculative-tokens: 15
     reasoning-effort-map: {off: none, max: xhigh}
+
+  # Shares GPUs 0 and 3 with Muse Glimmer; only one of the two is resident.
+  Qwen4-35B-A3B:
+    metadata:
+      pi:
+        id: Qwen4-35B-A3B
+        name: Qwen4 35B-A3B
+        reasoning: true
+        input:
+        - text
+        - image
+        thinkingLevelMap:
+          'off': 'off'
+          minimal: null
+          low: low
+          medium: null
+          high: high
+          xhigh: xhigh
+          max: null
+        compat:
+          supportsDeveloperRole: false
+          supportsStore: false
+          maxTokensField: max_tokens
+          supportsReasoningEffort: true
+          thinkingFormat: chat-template
+          chatTemplateKwargs:
+            enable_thinking:
+              $var: thinking.enabled
+            reasoning_effort:
+              $var: thinking.effort
+              omitWhenOff: true
+            preserve_thinking: true
+        preferred: true
+        defaultThinkingLevel: high
+    park: unload
+    override-chat-template: /home/llama/config/chat-templates/qwen3.8-flash-next.jinja
+    pin: false
+    preload: false
+    model: /home/llama/models/radiance/text/qwen4-35b-a3b-uncensored-iq4r-v4.rad
+    tp: 2
+    cards: [0, 3]
+    max-model-len: 1048576
+    max-num-seqs: 1
+    max-num-batched-tokens: 2048
+    kv-cache-dtype: i8
+    kv-resident: 262144
+    num-speculative-tokens: 2
+    draft-window: adaptive
+    checkpoint-slots: 4
+    reasoning-effort-map: {off: none, minimal: low, medium: high, max: xhigh}
 
   DeepSeek-V4.1-Flash-1214:
     metadata:

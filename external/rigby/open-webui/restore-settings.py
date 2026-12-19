@@ -21,7 +21,7 @@ async def restore(snapshot):
         if not any(row["id"] == connection_id for row in connections or []):
             raise RuntimeError("Rigby's Open WebUI video connection is missing")
         settings[VIDEO_CONNECTIONS_CONFIG_KEY] = [
-            row | {"config": row["config"] | {"model_ids": [video_model], "size": "1024x576", "seconds": 5}}
+            row | {"config": row["config"] | {"model_ids": [video_model], "size": "1024x576", "seconds": 6}}
             if row["id"] == connection_id else row
             for row in connections
         ]
