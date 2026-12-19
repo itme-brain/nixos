@@ -190,6 +190,7 @@
     - zzz-qwen4-v2.5.0.conf
     - zzzz-release-v2.9.0.conf
     - zzzzz-release-v2.10.1.conf
+    - zzzzz-release-v2.10.1.conf.disabled
 
 - name: Discover existing services before disabling inactive applications
   ansible.builtin.service_facts:

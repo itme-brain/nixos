@@ -2,8 +2,7 @@
 Description=Radiance model fleet
 Requires=r9700-tune.service
 Wants=network-online.target llama-gateway.service
-After=network-online.target r9700-tune.service llama-server.service
-Conflicts=llama-server.service
+After=network-online.target r9700-tune.service
 
 [Service]
 Environment=LD_LIBRARY_PATH={{ radiance_rocm_root }}/lib
