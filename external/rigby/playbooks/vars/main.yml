@@ -10,6 +10,8 @@ rigby_reboot_after_kernel_install: true
 rigby_llama_sops: "{{ playbook_dir }}/../../../secrets/system/llama.yaml"
 rigby_authentik_sops: "{{ playbook_dir }}/../../../secrets/system/authentik.env"
 rigby_search_sops: "{{ playbook_dir }}/../../../secrets/system/rigby.yaml"
+rigby_huggingface_sops: "{{ playbook_dir }}/../../../secrets/system/rigby-huggingface.yaml"
+rigby_huggingface_token_path: /etc/rigby/huggingface.token
 rigby_open_webui_config_sops: "{{ playbook_dir }}/../../../secrets/system/rigby-openwebui-config.json"
 # Optional tar archive already staged on the target. Paths inside it are relative
 # to /, e.g. var/lib/openwebui/data/.
@@ -59,27 +61,23 @@ rigby_docker_packages:
   - docker-buildx-plugin
   - docker-compose-plugin
 docker_key_path: /etc/apt/keyrings/docker.asc
-radiance_revision: acd90986892f8c6da16342989a24fc4850191d2a
+radiance_revision: fb0b4a3cfdf4f810592f1bdb3d02dd1f10fa8949
 radiance_repo: https://codeberg.org/StillDeadcode/radiance.git
-radiance_root: /home/llama/servers/radiance/src-v2.9.0
-radiance_fleet_config: /home/llama/servers/radiance/configs/fleet-v2.9.0.yaml
+radiance_root: /home/llama/servers/radiance/src-v2.10.1
+radiance_fleet_config: /home/llama/servers/radiance/configs/fleet-v2.10.1.yaml
 radiance_gpu_ids: GPU-f5d2ac9c8f8d1a57,GPU-3c962837bd073406,GPU-f383b47876cf382f,GPU-1cf5f95f6a355bf9
 rigby_open_webui_chat_url: http://172.31.254.1:9333/open-webui/v1
 radiance_rocm_root: /opt/rocm/core-10.1
 radiance_build_jobs: 32
 radiance_weights_dir: /home/llama/models/radiance
 radiance_staged_artifacts:
+  - name: text/muse-glimmer-1.5-30b-abliterated-iq8r.rad
+    sha256: d43feb8043e6ffb66929a6d458f0e6f50e699c6b61c0a1f0c9cd2dfa77c1ce89
   - name: decisions/d1-3b-iq8r.rad
     sha256: 39fefeccfd8021b4d1ab7f77f391b7b7bf504db2c8a0aea3b54003ea1100209f
   - name: text/deepseek-v4.1-flash-1214-benthecarman-uncensored-iq2xxs-vision-dspark.rad
     sha256: c8b21b5ca175022fb949618c444ac10ffe4ba31cb3938b3c70fce68f73e5f046
 radiance_model_artifacts:
-  - name: text/qwen4-35b-a3b-uncensored-iq4r-v4.rad
-    url: https://huggingface.co/davetha/Qwen4-35B-A3B-Uncensored-Radiance-IQ4R-V4/resolve/7b6df038e8243f207b3dc18af97fcfdc42a244b4/qwen4-35b-a3b-uncensored-iq4r-v4.rad
-    sha256: 4fd31bc8acc51bae27123b3f3bb301807ed1568717dbe4bdc230a4ff87703095
-  - name: text/inkling-2-mini-abliterated-iq4r-v4.rad
-    url: https://huggingface.co/stigma604/inkling-2-mini-abliterated-iq4r-v4-radiance/resolve/bdda4d273509da092d14d18cfc060cae72308dca/inkling-2-mini-abliterated-iq4r-v4.rad
-    sha256: baba8e9194f143109ccf32425bd8ea3c0b3b2b44ec4903cf874b71c69f98f48d
   - name: image/noctq-v4-uncensored-iq8r.rad
     url: https://huggingface.co/StillDeadcode/radiance-noctq-v4-uncensored-iq8r/resolve/4bdda46ba3203ad1e8aa21a922b3c9e280b5607a/noctq-v4-uncensored-iq8r.rad
     sha256: 61d8336bfeb9e0c16dc5497f4a9b9c7ef6e82f539105ffbfce04f61065db1f3c

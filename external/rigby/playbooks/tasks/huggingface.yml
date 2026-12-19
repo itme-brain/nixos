@@ -1,0 +1,36 @@
+---
+- name: Decrypt the Rigby Hugging Face token on the controller
+  ansible.builtin.command:
+    argv: [sudo, -n, sops, decrypt, --output-type, json, '{{ rigby_huggingface_sops }}']
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  register: rigby_huggingface_decrypted
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Check whether the Hugging Face token is configured
+  ansible.builtin.set_fact:
+    rigby_huggingface_token_ready: >-
+      {{ ((rigby_huggingface_decrypted.stdout | from_json).HF_TOKEN | default(''))
+         is match('^hf_[A-Za-z0-9]+\Z') }}
+  no_log: true
+
+- name: Require a token for credential-only deployment
+  ansible.builtin.assert:
+    that: rigby_huggingface_token_ready
+    fail_msg: Set HF_TOKEN in secrets/system/rigby-huggingface.yaml using SOPS.
+  when: rigby_require_huggingface_token | default(false) | bool
+
+- name: Install the Hugging Face token for model downloads
+  ansible.builtin.copy:
+    content: "{{ (rigby_huggingface_decrypted.stdout | from_json).HF_TOKEN }}\n"
+    dest: "{{ rigby_huggingface_token_path }}"
+    owner: llama
+    group: llama
+    mode: "0600"
+  when: rigby_huggingface_token_ready
+  no_log: true
+  diff: false

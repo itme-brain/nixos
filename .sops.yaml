@@ -24,7 +24,7 @@ creation_rules:
           - *desktop
           - *server
   # Rigby recovery runs from the desktop controller.
-  - path_regex: secrets/system/(rigby\.yaml|rigby-openwebui-config\.json)$
+  - path_regex: secrets/system/(rigby\.yaml|rigby-openwebui-config\.json|rigby-huggingface\.yaml)$
     key_groups:
       - age:
           - *desktop

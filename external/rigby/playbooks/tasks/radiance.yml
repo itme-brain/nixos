@@ -159,6 +159,7 @@
     - zz-fleet.conf
     - zzz-qwen4-v2.5.0.conf
     - zzzz-release-v2.9.0.conf
+    - zzzzz-release-v2.10.1.conf
 
 - name: Discover existing services before disabling inactive applications
   ansible.builtin.service_facts:
@@ -219,6 +220,8 @@
           'config': rigby_open_webui_config | combine({
             'openai.api_base_urls': [rigby_open_webui_chat_url],
             'models.base_models_cache': false,
+            'ui.default_models': 'Muse-Glimmer-1.5',
+            'ui.default_pinned_models': 'Muse-Glimmer-1.5,DeepSeek-V4.1-Flash-1214',
             'openai.api_configs': (rigby_open_webui_config['openai.api_configs'] | default({})) | combine({
               '0': ((rigby_open_webui_config['openai.api_configs'] | default({})).get('0', {}))
                 | combine({'model_ids': []}),
@@ -247,15 +250,14 @@
     rigby_gateway_models.status == 200 and
     (rigby_gateway_models.json.data | rejectattr('id', 'equalto', 'default') |
      items2dict(key_name='id', value_name='tp')) ==
-    {'Qwen4-35B-A3B': 1, 'Inkling-2-Mini': 1, 'DeepSeek-V4.1-Flash-1214': 4,
-     'DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored': 4,
-     'NoctQ-V4': 2, 'FastH3': 2, 'MiniMax-H3': 2, 'd1-3b': 1, 'd1': 1}
+    {'Muse-Glimmer-1.5': 2, 'DeepSeek-V4.1-Flash-1214': 4,
+     'NoctQ-V4': 1, 'FastH3': 2, 'MiniMax-H3': 2, 'd1-3b': 1, 'd1': 1}
   retries: 15
   delay: 2
   no_log: true
   when: not ansible_check_mode
 
-- name: Verify the fleet can swap chat, media, and DeepSeek models
+- name: Verify media and DeepSeek model exclusivity
   ansible.builtin.uri:
     url: http://127.0.0.1:9332/admin/fleet
     headers:
@@ -268,13 +270,11 @@
     (rigby_fleet.json.models | selectattr('pinned', 'equalto', true) | list | length) == 0 and
     (rigby_fleet.json.groups | selectattr('kind', 'equalto', 'exclusive') |
      items2dict(key_name='name', value_name='members')) ==
-    {'chat': ['Qwen4-35B-A3B', 'Inkling-2-Mini'],
-     'media': ['NoctQ-V4', 'FastH3'],
-     'deepseek-vs-qwen': ['DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored', 'Qwen4-35B-A3B'],
-     'deepseek-vs-image': ['DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored', 'NoctQ-V4'],
-     'deepseek-vs-video': ['DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored', 'FastH3'],
-     'deepseek-vs-decisions': ['DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored', 'd1-3b'],
-     'deepseek-vs-inkling': ['DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored', 'Inkling-2-Mini']}
+    {'media': ['NoctQ-V4', 'FastH3'],
+     'deepseek-vs-glimmer': ['DeepSeek-V4.1-Flash-1214', 'Muse-Glimmer-1.5'],
+     'deepseek-vs-image': ['DeepSeek-V4.1-Flash-1214', 'NoctQ-V4'],
+     'deepseek-vs-video': ['DeepSeek-V4.1-Flash-1214', 'FastH3'],
+     'deepseek-vs-decisions': ['DeepSeek-V4.1-Flash-1214', 'd1-3b']}
   retries: 30
   delay: 2
   no_log: true

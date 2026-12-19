@@ -12,16 +12,17 @@ with Rigby on 2026-12-16.
 - AMD 31.60 DKMS driver, 26.14 graphics libraries, and ROCm 10.1 for gfx1201.
 - GPU overdrive enabled, runtime suspend disabled, and all R9700s capped at
   210 W with a −75 mV voltage offset.
-- Radiance 2.9.0, built with ROCm clang and FFmpeg under
-  `/home/llama/servers/radiance/src-v2.9.0`.
-  Qwen4 and Inkling 2 Mini swap on GPU 0, which also serves d1.
-  NoctQ-V4 and FastH3 swap on GPUs 1 and 2 at TP2. FastH3 keeps its
+- Radiance 2.10.1, built with ROCm clang and FFmpeg under
+  `/home/llama/servers/radiance/src-v2.10.1`.
+  Muse Glimmer 1.5 runs at TP2 on GPUs 0 and 3 with a
+  1,048,576-token context. GPU 0 also serves d1.
+  NoctQ-V4 runs at TP1 on GPU 1 and swaps with FastH3, which runs at TP2
+  on GPUs 1 and 2. FastH3 keeps its
   `MiniMax-H3` alias and a 921,600-pixel limit.
-  DeepSeek V4.1 Flash 1214 (BenTheCarman Uncensored) loads on demand at TP4
-  with 256K context and unloads the other models. Clients use the
-  `DeepSeek-V4.1-Flash-1214` alias.
-- Open WebUI 0.14.0 serves Qwen4, Inkling, and DeepSeek behind Authentik OIDC
-  at `ai.ramos.codes`. Qwen4 remains the chat default. NoctQ images and
+  DeepSeek V4.1 Flash 1214 loads on demand at TP4
+  with 256K context and unloads the other models.
+- Open WebUI 0.14.0 serves Glimmer and DeepSeek behind Authentik OIDC
+  at `ai.ramos.codes`. Glimmer is the chat default. NoctQ images and
   FastH3 video use the existing media connections.
 - Brave MCP for search and Firecrawl Local and MCP for page retrieval.
 - The NGINX gateway serves the frontend, inference, and authenticated MCP on
@@ -143,20 +144,33 @@ data and keys from older archives under `/home/openwebui` to their current paths
 
 ## Model artifacts
 
-The playbook downloads the pinned Qwen4, Inkling, NoctQ, and FastH3
+For gated Hugging Face downloads, edit `secrets/system/rigby-huggingface.yaml`
+with SOPS and set `HF_TOKEN`. Recovery installs the token when configured.
+To deploy only the credential, run this from the repository root:
+
+```sh
+ansible-playbook -i external/rigby/inventory.ini external/rigby/playbooks/huggingface.yml
+```
+
+The playbook installs `/etc/rigby/huggingface.token` for `llama` with mode
+`0600`. Set `HF_TOKEN_PATH=/etc/rigby/huggingface.token` when running Hugging
+Face download commands as `llama`.
+
+The playbook downloads the pinned NoctQ and FastH3
 `.rad` files under `/home/llama/models/radiance` and verifies them with SHA-256.
 Keep the following files in the backup and stage them at their paths under
 `/home/llama/models/radiance` before recovery, either through the restore
 archive or directly on disk.
 
+- `text/muse-glimmer-1.5-30b-abliterated-iq8r.rad`
 - `text/deepseek-v4.1-flash-1214-benthecarman-uncensored-iq2xxs-vision-dspark.rad`
 - `decisions/d1-3b-iq8r.rad`
 
-Pi lists all three chat models under the `radiance` provider after Home Manager
+Pi lists both chat models under the `radiance` provider after Home Manager
 activation. Select a model with `/model`, or launch it by ID.
 
 ```sh
-pi --provider radiance --model Inkling-2-Mini
+pi --provider radiance --model Muse-Glimmer-1.5
 pi --provider radiance --model DeepSeek-V4.1-Flash-1214
 ```
 

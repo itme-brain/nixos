@@ -13,6 +13,12 @@ in
   modules.system.sops.enable = true;
   modules.system.docker.enable = true;
 
+  users.groups.sops = {};
+  systemd.tmpfiles.rules = [
+    "z ${config.sops.age.keyFile} 0640 root sops - -"
+  ];
+  environment.sessionVariables.SOPS_AGE_KEY_FILE = config.sops.age.keyFile;
+
   sops.secrets = let wifi = { sopsFile = ../../../secrets/system/wifi.yaml; }; in {
     "WIFI_HOME_SSID" = wifi;
     "WIFI_HOME_PSK" = wifi;
@@ -33,7 +39,7 @@ in
       isNormalUser = true;
       linger = true;
       extraGroups = config.user.groups
-        ++ [ "video" "audio" "kvm" "libvirtd" "dialout" "ai" ];
+        ++ [ "video" "audio" "kvm" "libvirtd" "dialout" "ai" "sops" ];
       openssh.authorizedKeys.keys = [ "${config.user.keys.ssh.graphone}" ];
     };
   };

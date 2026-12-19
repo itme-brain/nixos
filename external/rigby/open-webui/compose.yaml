@@ -42,7 +42,7 @@ services:
       ENABLE_OLLAMA_API: "false"
       ENABLE_DIRECT_CONNECTIONS: "false"
       OPENAI_API_BASE_URL: http://172.31.254.1:9333/open-webui/v1
-      DEFAULT_MODELS: Qwen4-35B-A3B
+      DEFAULT_MODELS: Muse-Glimmer-1.5
       ENABLE_IMAGE_GENERATION: "true"
       IMAGE_GENERATION_ENGINE: openai
       IMAGES_OPENAI_API_BASE_URL: http://172.31.254.1:9333/v1

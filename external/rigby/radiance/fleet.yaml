@@ -14,80 +14,26 @@ scheduler:
   drain-timeout: 20m
 
 groups:
-  chat:
-    exclusive: [Qwen4-35B-A3B, Inkling-2-Mini]
   media:
     exclusive: [NoctQ-V4, FastH3]
-  deepseek-vs-qwen:
-    exclusive: [DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored, Qwen4-35B-A3B]
   deepseek-vs-image:
-    exclusive: [DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored, NoctQ-V4]
+    exclusive: [DeepSeek-V4.1-Flash-1214, NoctQ-V4]
   deepseek-vs-video:
-    exclusive: [DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored, FastH3]
+    exclusive: [DeepSeek-V4.1-Flash-1214, FastH3]
   deepseek-vs-decisions:
-    exclusive: [DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored, d1-3b]
-  deepseek-vs-inkling:
-    exclusive: [DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored, Inkling-2-Mini]
+    exclusive: [DeepSeek-V4.1-Flash-1214, d1-3b]
+  deepseek-vs-glimmer:
+    exclusive: [DeepSeek-V4.1-Flash-1214, Muse-Glimmer-1.5]
 
 models:
-  Qwen4-35B-A3B:
-    metadata:
-      pi:
-        id: Qwen4-35B-A3B
-        name: Qwen4 35B-A3B
-        reasoning: true
-        input:
-        - text
-        - image
-        # maxTokens: 16384
-        thinkingLevelMap:
-          'off': 'off'
-          minimal: null
-          low: low
-          medium: null
-          high: high
-          xhigh: xhigh
-          max: null
-        compat:
-          supportsDeveloperRole: false
-          supportsStore: false
-          maxTokensField: max_tokens
-          supportsReasoningEffort: true
-          thinkingFormat: chat-template
-          chatTemplateKwargs:
-            enable_thinking:
-              $var: thinking.enabled
-            reasoning_effort:
-              $var: thinking.effort
-              omitWhenOff: true
-            preserve_thinking: true
-        preferred: true
-        defaultThinkingLevel: high
-    park: unload
-    override-chat-template: /home/llama/config/chat-templates/qwen3.8-flash-next.jinja
-    pin: false
-    model: /home/llama/models/radiance/text/qwen4-35b-a3b-uncensored-iq4r-v4.rad
-    aliases: [default]
-    tp: 1
-    cards: [0]
-    max-model-len: 1048576
-    max-num-seqs: 1
-    max-num-batched-tokens: 2048
-    kv-cache-dtype: i8
-    kv-resident: 262144
-    num-speculative-tokens: 2
-    draft-window: adaptive
-    checkpoint-slots: 4
-    reasoning-effort-map: {off: none, minimal: low, medium: high, max: xhigh}
-
   NoctQ-V4:
     park: unload
     max-num-seqs: 1
     flex:
       kv: { min-tokens: 8192 }
     model: /home/llama/models/radiance/image/noctq-v4-uncensored-iq8r.rad
-    cards: [1, 2]
-    tp: 2
+    cards: [1]
+    tp: 1
 
   FastH3:
     park: unload
@@ -99,7 +45,7 @@ models:
     tp: 2
     vision-tower-placement: ram
 
-  # d1-3B decision model (POST /v1/systemone), placed beside Qwen4 on card 0 so it never
+  # d1-3B decision model (POST /v1/systemone), placed on card 0 so it never
   # contends with the media models that swap on cards 1-2. Card map (ROCR order):
   # 0 = c3:00.0, 1 = 03:00.0, 2 = 83:00.0, 3 = 49:00.0.
   # Built from LiquidAI/d1-3B@05b80faf with data/recipes/d1-3b-iq8r.recipe (radiance 2.5.0).
@@ -112,48 +58,50 @@ models:
     pin: false
     max-model-len: 32768
 
-  Inkling-2-Mini:
+  Muse-Glimmer-1.5:
     metadata:
       pi:
-        id: Inkling-2-Mini
-        name: Inkling 2 Mini
+        id: Muse-Glimmer-1.5
+        name: Muse Glimmer 1.5
         reasoning: true
-        input:
-        - text
-        - image
-        # maxTokens: 16384
+        maxTokens: 16384
+        input: [text]
+        preferred: true
+        defaultThinkingLevel: high
         thinkingLevelMap:
           'off': none
-          minimal: minimal
+          minimal: low
           low: low
           medium: medium
           high: high
           xhigh: xhigh
-          max: null
+          max: xhigh
         compat:
           supportsDeveloperRole: false
           supportsStore: false
           maxTokensField: max_tokens
           supportsReasoningEffort: true
           thinkingFormat: openai
+    aliases: [default]
+    model: /home/llama/models/radiance/text/muse-glimmer-1.5-30b-abliterated-iq8r.rad
     park: unload
-    model: /home/llama/models/radiance/text/inkling-2-mini-abliterated-iq4r-v4.rad
     pin: false
     preload: false
-    tp: 1
-    cards: [0]
-    max-model-len: 200000
+    cards: [0, 3]
+    tp: 2
+    tp-wire: exact
+    max-model-len: 1048576
     max-num-seqs: 1
     max-num-batched-tokens: 2048
     kv-cache-dtype: i8
-    num-speculative-tokens: 7
-    draft-window: adaptive
+    num-speculative-tokens: 15
+    reasoning-effort-map: {off: none, max: xhigh}
 
-  DeepSeek-V4.1-Flash-1214-BenTheCarman-Uncensored:
+  DeepSeek-V4.1-Flash-1214:
     metadata:
       pi:
         id: DeepSeek-V4.1-Flash-1214
-        name: DeepSeek V4.1 Flash 1214 (Ben Carman Uncensored)
+        name: DeepSeek V4.1 Flash 1214
         reasoning: true
         input:
         - text
@@ -181,7 +129,6 @@ models:
               omitWhenOff: true
           requiresReasoningContentOnAssistantMessages: true
         defaultThinkingLevel: high
-    aliases: [DeepSeek-V4.1-Flash-1214]
     model: /home/llama/models/radiance/text/deepseek-v4.1-flash-1214-benthecarman-uncensored-iq2xxs-vision-dspark.rad
     override-chat-template: /home/llama/config/chat-templates/deepseek-v4.1-flash-1214.jinja
     pin: false

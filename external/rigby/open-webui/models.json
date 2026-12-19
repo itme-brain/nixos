@@ -1,53 +1,16 @@
 [
   {
-    "id": "Inkling-2-Mini",
+    "id": "Muse-Glimmer-1.5",
     "base_model_id": null,
     "is_active": true,
-    "name": "Inkling-2-Mini",
-    "meta": {
-      "builtinTools": {
-        "visualizations": true,
-        "knowledge": false,
-        "calendar": false,
-        "memory": false,
-        "notes": false,
-        "automations": false
-      },
-      "capabilities": {
-        "vision": true,
-        "file_upload": true,
-        "web_search": true,
-        "image_generation": true,
-        "video_generation": true,
-        "code_interpreter": true,
-        "terminal": true,
-        "citations": true,
-        "status_updates": true,
-        "memory": true,
-        "builtin_tools": true
-      },
-      "defaultFeatureIds": [
-        "image_generation",
-        "video_generation"
-      ],
-      "description": null
-    },
-    "params": {
-      "system": "Video\n---\nFor video requests, call generate_video directly. Omit size and seconds unless requested. \nIf you supply a size, both dimensions **MUST** be multiples of 32.\n\nDefault: 1024x576 5s"
-    }
-  },
-  {
-    "id": "Qwen4-35B-A3B",
-    "base_model_id": null,
-    "is_active": true,
-    "name": "Qwen4-35B-A3B",
+    "name": "Muse Glimmer 1.5",
     "meta": {
       "builtinTools": {
         "visualizations": true,
         "notes": false
       },
       "capabilities": {
-        "vision": true,
+        "vision": false,
         "file_upload": true,
         "web_search": true,
         "image_generation": true,

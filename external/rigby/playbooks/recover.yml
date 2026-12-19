@@ -95,6 +95,9 @@
     - name: Restore application repositories and configuration
       ansible.builtin.include_tasks: tasks/applications.yml
 
+    - name: Restore the Hugging Face download credential when configured
+      ansible.builtin.include_tasks: tasks/huggingface.yml
+
     - name: Build Radiance and restore the model fleet
       ansible.builtin.include_tasks: tasks/radiance.yml
 
