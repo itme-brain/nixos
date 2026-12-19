@@ -112,6 +112,10 @@
     dest: "{{ radiance_weights_dir }}/{{ item.name }}"
     tmp_dest: "{{ radiance_weights_dir }}"
     checksum: "sha256:{{ item.sha256 }}"
+    headers: >-
+      {{ {'Authorization': 'Bearer ' ~ (rigby_huggingface_decrypted.stdout | from_json).HF_TOKEN}
+         if item.huggingface_auth | default(false) and rigby_huggingface_token_ready else {} }}
+    unredirected_headers: [Authorization]
     owner: llama
     group: llama
     mode: "0644"
@@ -119,6 +123,7 @@
   loop: "{{ radiance_model_artifacts }}"
   loop_control:
     label: "{{ item.name }}"
+  no_log: "{{ item.huggingface_auth | default(false) }}"
   when: not ansible_check_mode
 
 - name: Install the Radiance fleet
@@ -229,6 +234,7 @@
             'web.search.brave_search_api_key': rigby_search_secrets.BRAVE_SEARCH_API_KEY,
             'web.loader.firecrawl_api_key': rigby_search_secrets.FIRECRAWL_LOCAL_TOKEN,
           }),
+          'video_model': rigby_video_model,
           'models': lookup('ansible.builtin.file', playbook_dir ~ '/../open-webui/models.json') | from_json,
         } | to_json
       }}
@@ -251,7 +257,7 @@
     (rigby_gateway_models.json.data | rejectattr('id', 'equalto', 'default') |
      items2dict(key_name='id', value_name='tp')) ==
     {'Muse-Glimmer-1.5': 2, 'DeepSeek-V4.1-Flash-1214': 4,
-     'NoctQ-V4': 1, 'FastH3': 2, 'MiniMax-H3': 2, 'd1-3b': 1, 'd1': 1}
+     'NoctQ-V4': 1, 'LTX-2.5': 1, 'd1-3b': 1, 'd1': 1}
   retries: 15
   delay: 2
   no_log: true
@@ -270,10 +276,9 @@
     (rigby_fleet.json.models | selectattr('pinned', 'equalto', true) | list | length) == 0 and
     (rigby_fleet.json.groups | selectattr('kind', 'equalto', 'exclusive') |
      items2dict(key_name='name', value_name='members')) ==
-    {'media': ['NoctQ-V4', 'FastH3'],
-     'deepseek-vs-glimmer': ['DeepSeek-V4.1-Flash-1214', 'Muse-Glimmer-1.5'],
+    {'deepseek-vs-glimmer': ['DeepSeek-V4.1-Flash-1214', 'Muse-Glimmer-1.5'],
      'deepseek-vs-image': ['DeepSeek-V4.1-Flash-1214', 'NoctQ-V4'],
-     'deepseek-vs-video': ['DeepSeek-V4.1-Flash-1214', 'FastH3'],
+     'deepseek-vs-video': ['DeepSeek-V4.1-Flash-1214', 'LTX-2.5'],
      'deepseek-vs-decisions': ['DeepSeek-V4.1-Flash-1214', 'd1-3b']}
   retries: 30
   delay: 2
@@ -306,7 +311,7 @@
             row['id'] for row in fleet
             if row.get('metadata', {}).get('pi', {}).get('id') == row['id']
         }
-        assert chat_ids and {'NoctQ-V4', 'FastH3', 'MiniMax-H3'} <= {row['id'] for row in fleet}
+        assert chat_ids and {'NoctQ-V4', 'LTX-2.5'} <= {row['id'] for row in fleet}
         with urllib.request.urlopen(chat_url + '/models', timeout=5) as response:
             chat = json.load(response)['data']
         assert {row['id'] for row in chat} == chat_ids
@@ -333,10 +338,10 @@
                 connection['url'] == media_url and not connection['key']
                 and connection['config']['auth_type'] == 'none'
                 and connection['config']['enable']
-                and 'MiniMax-H3' in connection['config']['model_ids']
-                and settings['video_generation.default_model'] == f"{connection['id']}:MiniMax-H3"
+                and 'LTX-2.5' in connection['config']['model_ids']
+                and settings['video_generation.default_model'] == f"{connection['id']}:LTX-2.5"
                 for connection in settings[VIDEO_CONNECTIONS_CONFIG_KEY]
-            ), 'The restored Open WebUI video settings must use the MiniMax-H3 alias on the private Rigby gateway'
+            ), 'The restored Open WebUI video settings must use LTX-2.5 on the private Rigby gateway'
 
         asyncio.run(check_saved_connections())
     chdir: "{{ open_webui_root }}"

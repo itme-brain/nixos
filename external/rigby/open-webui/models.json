@@ -36,12 +36,6 @@
           "label": "Reasoning",
           "default": "high",
           "options": {
-            "off": {
-              "label": "Off",
-              "params": {
-                "reasoning_effort": "none"
-              }
-            },
             "low": {
               "label": "Low",
               "params": {

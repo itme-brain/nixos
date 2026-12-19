@@ -14,12 +14,10 @@ scheduler:
   drain-timeout: 20m
 
 groups:
-  media:
-    exclusive: [NoctQ-V4, FastH3]
   deepseek-vs-image:
     exclusive: [DeepSeek-V4.1-Flash-1214, NoctQ-V4]
   deepseek-vs-video:
-    exclusive: [DeepSeek-V4.1-Flash-1214, FastH3]
+    exclusive: [DeepSeek-V4.1-Flash-1214, LTX-2.5]
   deepseek-vs-decisions:
     exclusive: [DeepSeek-V4.1-Flash-1214, d1-3b]
   deepseek-vs-glimmer:
@@ -35,18 +33,16 @@ models:
     cards: [1]
     tp: 1
 
-  FastH3:
+  LTX-2.5:
     park: unload
-    image-gen-max-pixels: 921600
-    aliases: [MiniMax-H3]
     max-num-seqs: 1
-    model: /home/llama/models/radiance/video/fasth3-8-step-v2-i8.rad
-    cards: [1, 2]
-    tp: 2
+    model: /home/llama/models/radiance/video/ltx-2.5-distilled-iq8r.rad
+    cards: [2]
+    tp: 1
     vision-tower-placement: ram
 
   # d1-3B decision model (POST /v1/systemone), placed on card 0 so it never
-  # contends with the media models that swap on cards 1-2. Card map (ROCR order):
+  # contends with the media models on cards 1-2. Card map (ROCR order):
   # 0 = c3:00.0, 1 = 03:00.0, 2 = 83:00.0, 3 = 49:00.0.
   # Built from LiquidAI/d1-3B@05b80faf with data/recipes/d1-3b-iq8r.recipe (radiance 2.5.0).
   d1-3b:
@@ -69,7 +65,7 @@ models:
         preferred: true
         defaultThinkingLevel: high
         thinkingLevelMap:
-          'off': none
+          'off': null
           minimal: low
           low: low
           medium: medium

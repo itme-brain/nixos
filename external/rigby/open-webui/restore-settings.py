@@ -8,10 +8,25 @@ from open_webui.internal.db import get_async_db
 from open_webui.models.config import Config
 from open_webui.models.models import ModelForm, Models
 from open_webui.models.users import User
+from open_webui.utils.videos.connections import VIDEO_CONNECTIONS_CONFIG_KEY
 
 
 async def restore(snapshot):
     settings = snapshot["config"]
+    if video_model := snapshot.get("video_model"):
+        connections = settings.get(VIDEO_CONNECTIONS_CONFIG_KEY)
+        if connections is None:
+            connections = await Config.get(VIDEO_CONNECTIONS_CONFIG_KEY)
+        connection_id = "rigby-radiance-video"
+        if not any(row["id"] == connection_id for row in connections or []):
+            raise RuntimeError("Rigby's Open WebUI video connection is missing")
+        settings[VIDEO_CONNECTIONS_CONFIG_KEY] = [
+            row | {"config": row["config"] | {"model_ids": [video_model], "size": "1024x576", "seconds": 5}}
+            if row["id"] == connection_id else row
+            for row in connections
+        ]
+        settings["video_generation.default_model"] = f"{connection_id}:{video_model}"
+
     existing = await Config.get_many(*settings)
     updates = {key: value for key, value in settings.items() if existing.get(key) != value}
     if updates:
